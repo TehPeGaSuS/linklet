@@ -305,6 +305,10 @@ function Warning() {
   );
 }
 
+// If you run a changed version, let this lead to your own source code. The
+// licence asks for it.
+const SOURCE = "https://github.com/TehPeGaSuS/linklet";
+
 function Footer() {
   const page = document.documentElement.dataset.page;
   if (["admin", "report", "preview", "privacy"].includes(page)) return null;
@@ -314,6 +318,7 @@ function Footer() {
       <a class="text-link" href={`/report${link}`}>Report a short link</a>
       {page === "home" && <a class="text-link" href="/api">API</a>}
       {page === "home" && <a class="text-link" href="/privacy">Privacy</a>}
+      {page === "home" && <a class="text-link" href={SOURCE}>Source code</a>}
     </footer>
   );
 }

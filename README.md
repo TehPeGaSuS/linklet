@@ -24,6 +24,7 @@ except through your web server.
 
 1. Get the files and make a folder for the settings and the database:
 
+       git clone https://github.com/TehPeGaSuS/linklet.git
        cd linklet
        mkdir data
        cp deploy/config.toml data/config.toml
@@ -49,7 +50,7 @@ running, but copying the file is not:
 
     sqlite3 data/linklet.db ".backup linklet-backup.db"
 
-**Update:** make a backup, get the new files, and run
+**Update:** make a backup, run `git pull`, then
 `docker compose up -d --build` again. The database is upgraded by itself, and an
 older version can't open it afterwards.
 
@@ -98,7 +99,9 @@ Copyright (C) 2026 TehPeGaSuS
 
 Linklet is free software under the
 [GNU Affero General Public License, version 3](LICENSE) only. If you run a
-changed version that others can use, you must offer them its source code.
+changed version that others can use, you must offer them its source code. The
+"Source code" link on the front page is for that, see `SOURCE` in
+`web/src/main.jsx`.
 
 The fonts, Anybody and Atkinson Hyperlegible Next, are under the SIL Open Font
 License 1.1. Other parts that are built in keep their own licences.
