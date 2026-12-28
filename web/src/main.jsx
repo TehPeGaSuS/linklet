@@ -3,7 +3,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import "@fontsource-variable/anybody/standard.css";
 import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
 import "./style.css";
-import { apiWithCaptcha, prepare } from "./captcha.js";
+import { apiWithCaptcha } from "./captcha.js";
+import Report from "./report.jsx";
+import { RobotCheck } from "./robot.jsx";
 import { copyText, widthFor } from "./util.js";
 
 const storedTheme = () => {
@@ -42,6 +44,7 @@ function Form({ onDone }) {
   const [slug, setSlug] = useState("");
   const [problem, setProblem] = useState(null);
   const [busy, setBusy] = useState(""); // what the button says meanwhile
+  const [human, setHuman] = useState(false);
   const urlBox = useRef();
   const slugBox = useRef();
   const formBox = useRef();
@@ -64,6 +67,11 @@ function Form({ onDone }) {
   const submit = async (e) => {
     e.preventDefault();
     if (busy) return;
+    if (url.trim() && !human) {
+      setProblem({ field: "captcha", error: "Tick this box first." });
+      document.getElementById("robot").focus();
+      return;
+    }
     setBusy("Checking");
     setProblem(null);
     try {
@@ -99,7 +107,6 @@ function Form({ onDone }) {
           const value = e.target.value.replace(/[\r\n]+/g, "");
           e.target.value = value;
           setURL(value);
-          prepare().catch(() => {}); // shown when the form is sent
           setProblem(null);
         }}
         onKeyDown={(e) => {
@@ -133,6 +140,10 @@ function Form({ onDone }) {
           </div>
           <p id="slug-error" class="error" role="alert">{errorFor("slug")}</p>
         </div>
+        <RobotCheck checked={human} error={errorFor("captcha")} onChange={(on) => {
+          setHuman(on);
+          setProblem(null);
+        }} />
         <button class="main-button" type="submit" disabled={!!busy}>
           {busy || "Shorten"}
         </button>
@@ -202,6 +213,39 @@ function Notice({ title, children }) {
   );
 }
 
+function Warning() {
+  const to = document.documentElement.dataset.to;
+  return (
+    <main>
+      <h1>
+        <span class="stretchy h-long">Careful.</span>
+      </h1>
+      <p class="missing">
+        Several people reported this link, and nobody has checked it yet. It may try to steal passwords or harm your device.
+      </p>
+      <div class="panel">
+        <p class="warned-label">It goes to</p>
+        <p class="warned-to">{to}</p>
+        <div class="controls result-controls">
+          <a class="main-button" href="/">Don't go there</a>
+          <a class="quiet-button" href={to} rel="noreferrer nofollow">Continue anyway</a>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function Footer() {
+  const page = document.documentElement.dataset.page;
+  if (page === "admin" || page === "report") return null;
+  const link = page === "warning" ? `?link=${encodeURIComponent(location.pathname.slice(1))}` : "";
+  return (
+    <footer>
+      <a class="quiet-button" href={`/report${link}`}>Report a short link</a>
+    </footer>
+  );
+}
+
 function Page() {
   // The server says which page this is, see Server.page.
   switch (document.documentElement.dataset.page) {
@@ -211,6 +255,10 @@ function Page() {
       return <Notice title="Turned off.">This link was turned off, so it doesn't lead anywhere right now.</Notice>;
     case "deleted":
       return <Notice title="Deleted.">This link was deleted and won't come back.</Notice>;
+    case "report":
+      return <Report />;
+    case "warning":
+      return <Warning />;
     case "missing":
       return (
         <Notice title="Nothing here.">
@@ -252,6 +300,7 @@ function App() {
         </button>
       </header>
       <Page />
+      <Footer />
     </>
   );
 }

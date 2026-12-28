@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import "./admin.css";
+import { reasons } from "./report.jsx";
 import { api, copyText } from "./util.js";
 
 const days = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
@@ -152,26 +153,16 @@ function ConfirmDelete({ links, onYes, onNo }) {
   );
 }
 
-const done = { disable: "Disabled", enable: "Enabled", delete: "Deleted" };
+const done = { disable: "Disabled", enable: "Enabled", delete: "Deleted", dismiss: "Dismissed the reports of" };
 
-function Links({ username, onLogout }) {
+function Links({ call, change, say }) {
   const [links, setLinks] = useState(null);
   const [more, setMore] = useState(false);
   const [search, setSearch] = useState("");
   const [picked, setPicked] = useState(() => new Set());
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState(null);
-  const [message, setMessage] = useState("");
   const latest = useRef(0);
-
-  const call = useCallback(async (path, body) => {
-    try {
-      return await api(path, body);
-    } catch (err) {
-      if (err.status === 401) onLogout(err.error);
-      throw err;
-    }
-  }, []);
 
   const load = async (q, after) => {
     const turn = ++latest.current;
@@ -183,7 +174,7 @@ function Links({ username, onLogout }) {
       setMore(out.more);
       if (!after) setPicked(new Set());
     } catch (err) {
-      if (turn === latest.current) setMessage(err.error);
+      if (turn === latest.current) say(err.error);
     }
   };
 
@@ -191,26 +182,15 @@ function Links({ username, onLogout }) {
     const timer = setTimeout(() => load(search), links ? 250 : 0);
     return () => clearTimeout(timer);
   }, [search]);
-  useEffect(() => {
-    if (!message) return;
-    const timer = setTimeout(() => setMessage(""), 5000);
-    return () => clearTimeout(timer);
-  }, [message]);
-
   const run = async (action, ids) => {
     setDeleting(null);
-    try {
-      await call(`/api/admin/links/${action}`, { ids });
-    } catch (err) {
-      setMessage(err.error);
-      return;
-    }
+    const name = ids.length === 1 ? links.find((l) => l.id === ids[0])?.slug : count(ids.length);
+    if (!(await change(action, ids, name))) return;
     const hit = new Set(ids);
     setLinks((old) => action === "delete"
       ? old.filter((l) => !hit.has(l.id))
       : old.map((l) => (hit.has(l.id) ? { ...l, disabled: action === "disable" } : l)));
     if (action === "delete") setPicked((old) => new Set([...old].filter((id) => !hit.has(id))));
-    setMessage(`${done[action]} ${ids.length === 1 ? links.find((l) => l.id === ids[0])?.slug : count(ids.length)}`);
   };
   const act = (action, ids) => (action === "delete" ? setDeleting(links.filter((l) => ids.includes(l.id))) : run(action, ids));
 
@@ -219,31 +199,15 @@ function Links({ username, onLogout }) {
     if (!next.delete(id)) next.add(id);
     return next;
   });
-  const logout = async (everywhere) => {
-    try {
-      await call("/api/admin/logout", { everywhere });
-      onLogout("");
-    } catch (err) {
-      setMessage(err.error);
-    }
-  };
   const all = links?.length > 0 && picked.size === links.length;
 
   return (
-    <main>
-      <div class="admin-head">
-        <h1 class="admin-title stretchy">Links</h1>
-        <p class="who">
-          {username}
-          <button class="quiet-button" type="button" onClick={() => logout(false)}>Log out</button>
-          <button class="quiet-button" type="button" onClick={() => logout(true)}>Log out everywhere</button>
-        </p>
-      </div>
+    <>
       <div class="panel">
         {creating ? (
           <NewLink call={call} onCancel={() => setCreating(false)} onDone={(link) => {
             setCreating(false);
-            setMessage(`Created ${link.short_url}`);
+            say(`Created ${link.short_url}`);
             if (search) setSearch("");
             else load("");
           }} />
@@ -268,10 +232,10 @@ function Links({ username, onLogout }) {
         )}
         <ul class="rows">
           {links?.map((link) => (
-            <Row key={link.id} link={link} selected={picked.has(link.id)} onSelect={() => toggle(link.id)} call={call} act={act} say={setMessage}
+            <Row key={link.id} link={link} selected={picked.has(link.id)} onSelect={() => toggle(link.id)} call={call} act={act} say={say}
               onURL={(url) => {
                 setLinks((old) => old.map((l) => (l.id === link.id ? { ...l, url } : l)));
-                setMessage(`${link.slug} now goes to ${url}`);
+                say(`${link.slug} now goes to ${url}`);
               }} />
           ))}
         </ul>
@@ -280,8 +244,130 @@ function Links({ username, onLogout }) {
         )}
         {more && <button class="quiet-button" type="button" onClick={() => load(search, links.at(-1).id)}>Show older links</button>}
       </div>
-      <p class={message ? "toast" : "offscreen"} role="status">{message}</p>
       {deleting && <ConfirmDelete links={deleting} onNo={() => setDeleting(null)} onYes={() => run("delete", deleting.map((l) => l.id))} />}
+    </>
+  );
+}
+
+function Reports({ call, change, say, onTotal }) {
+  const [data, setData] = useState(null);
+  const [deleting, setDeleting] = useState(null);
+  const load = async () => {
+    try {
+      const out = await call("/api/admin/reports");
+      setData(out);
+      onTotal(out.total);
+    } catch (err) {
+      say(err.error);
+    }
+  };
+  useEffect(() => void load(), []);
+  const act = async (action, link) => {
+    setDeleting(null);
+    if (await change(action, [link.id], link.slug)) load();
+  };
+  if (!data) return null;
+  return (
+    <div class="panel">
+      {data.links.length === 0 && <p class="empty">No open reports.</p>}
+      {data.links.map((link) => (
+        <article key={link.id} class="reported">
+          <p class="row-top">
+            {/* Not a link: one wrong click would open the reported page. */}
+            <strong class="slug stretchy">{link.slug}</strong>
+            <span>{link.reports.length === 1 ? "1 report" : `${link.reports.length} reports`}</span>
+            {link.warning && <span class="state">Visitors see a warning</span>}
+          </p>
+          <p class="dest">{link.url}</p>
+          <ul class="reports">
+            {link.reports.map((report, i) => (
+              <li key={i}>
+                <strong>{reasons[report.reason]}</strong>
+                <time dateTime={new Date(report.created_at * 1000).toISOString()} title={exact.format(report.created_at * 1000)}>{days.format(report.created_at * 1000)}</time>
+                {report.details && <p class="details">{report.details}</p>}
+                {report.email && <p><a href={`mailto:${encodeURIComponent(report.email)}`}>{report.email}</a></p>}
+              </li>
+            ))}
+          </ul>
+          <div class="row-actions">
+            <button class="quiet-button" type="button" onClick={() => act("disable", link)} aria-label={`Disable ${link.slug}`}>Disable link</button>
+            <button class="quiet-button danger" type="button" onClick={() => setDeleting(link)} aria-label={`Delete ${link.slug}`}>Delete link</button>
+            <button class="quiet-button" type="button" onClick={() => act("dismiss", link)} aria-label={`Dismiss the reports of ${link.slug}`}>Dismiss</button>
+          </div>
+        </article>
+      ))}
+      {data.total > data.links.length && <p class="empty">These are the {data.links.length} most reported of {data.total} links.</p>}
+      {deleting && <ConfirmDelete links={[deleting]} onNo={() => setDeleting(null)} onYes={() => act("delete", deleting)} />}
+    </div>
+  );
+}
+
+const currentView = () => (location.hash === "#reports" ? "reports" : "links");
+
+function Panel({ username, onLogout }) {
+  const [view, setView] = useState(currentView);
+  const [message, say] = useState("");
+  const [total, setTotal] = useState(0);
+
+  const call = useCallback(async (path, body) => {
+    try {
+      return await api(path, body);
+    } catch (err) {
+      if (err.status === 401) onLogout(err.error);
+      throw err;
+    }
+  }, []);
+  const recount = () => call("/api/admin/reports").then((out) => setTotal(out.total), () => {});
+  // Runs an action on links and says how it went. Resolves to true if it worked.
+  const change = async (action, ids, name) => {
+    try {
+      await call(`/api/admin/links/${action}`, { ids });
+    } catch (err) {
+      say(err.error);
+      return false;
+    }
+    say(`${done[action]} ${name}`);
+    recount();
+    return true;
+  };
+  const logout = async (everywhere) => {
+    try {
+      await call("/api/admin/logout", { everywhere });
+      onLogout("");
+    } catch (err) {
+      say(err.error);
+    }
+  };
+
+  useEffect(() => {
+    recount();
+    const follow = () => setView(currentView());
+    addEventListener("hashchange", follow);
+    return () => removeEventListener("hashchange", follow);
+  }, []);
+  useEffect(() => {
+    if (!message) return;
+    const timer = setTimeout(() => say(""), 5000);
+    return () => clearTimeout(timer);
+  }, [message]);
+
+  return (
+    <main>
+      <div class="admin-head">
+        <h1 class="admin-title stretchy">{view === "reports" ? "Reports" : "Links"}</h1>
+        <div class="who">
+          <nav class="views" aria-label="Panel">
+            <a class="quiet-button" href="#links" aria-current={view === "links" ? "page" : undefined}>Links</a>
+            <a class="quiet-button" href="#reports" aria-current={view === "reports" ? "page" : undefined}>Reports{total > 0 && ` (${total})`}</a>
+          </nav>
+          <button class="quiet-button" type="button" onClick={() => logout(false)}>Log out {username}</button>
+          <button class="quiet-button" type="button" onClick={() => logout(true)}>Log out everywhere</button>
+        </div>
+      </div>
+      {view === "reports"
+        ? <Reports call={call} change={change} say={say} onTotal={setTotal} />
+        : <Links call={call} change={change} say={say} />}
+      <p class={message ? "toast" : "offscreen"} role="status">{message}</p>
     </main>
   );
 }
@@ -301,7 +387,7 @@ export default function Admin() {
   }, []);
   if (username === null) return null;
   if (!username) return <Login notice={notice} onLogin={setUsername} />;
-  return <Links username={username} onLogout={(why) => {
+  return <Panel username={username} onLogout={(why) => {
     setNotice(why);
     setUsername("");
   }} />;

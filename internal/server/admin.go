@@ -36,6 +36,7 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/admin/session", s.admin(func(w http.ResponseWriter, r *http.Request, u store.User) {
 		reply(w, http.StatusOK, map[string]string{"username": u.Username})
 	}))
+	mux.HandleFunc("GET /api/admin/reports", s.admin(s.listReports))
 	mux.HandleFunc("GET /api/admin/links", s.admin(s.listLinks))
 	mux.HandleFunc("POST /api/admin/links", s.admin(func(w http.ResponseWriter, r *http.Request, u store.User) {
 		s.createFor(w, r, u.ID)
@@ -155,6 +156,20 @@ func hashToken(token string) []byte {
 	return sum[:]
 }
 
+// linkItem is a link as the panel sees it.
+type linkItem struct {
+	ID        int64  `json:"id"`
+	Slug      string `json:"slug"`
+	ShortURL  string `json:"short_url"`
+	URL       string `json:"url"`
+	CreatedAt int64  `json:"created_at"`
+	Disabled  bool   `json:"disabled"`
+}
+
+func (s *Server) item(r *http.Request, l store.Link) linkItem {
+	return linkItem{l.ID, l.Slug, s.base(r) + "/" + l.Slug, l.URL, l.CreatedAt, l.Disabled}
+}
+
 func (s *Server) listLinks(w http.ResponseWriter, r *http.Request, _ store.User) {
 	before, _ := strconv.ParseInt(r.FormValue("before"), 10, 64)
 	search := strings.TrimSpace(r.FormValue("q"))
@@ -180,17 +195,9 @@ func (s *Server) listLinks(w http.ResponseWriter, r *http.Request, _ store.User)
 	if more {
 		list = list[:pageSize]
 	}
-	type item struct {
-		ID        int64  `json:"id"`
-		Slug      string `json:"slug"`
-		ShortURL  string `json:"short_url"`
-		URL       string `json:"url"`
-		CreatedAt int64  `json:"created_at"`
-		Disabled  bool   `json:"disabled"`
-	}
-	out := make([]item, len(list))
+	out := make([]linkItem, len(list))
 	for i, l := range list {
-		out[i] = item{l.ID, l.Slug, own + l.Slug, l.URL, l.CreatedAt, l.Disabled}
+		out[i] = s.item(r, l)
 	}
 	reply(w, http.StatusOK, map[string]any{"links": out, "more": more})
 }
@@ -227,6 +234,7 @@ func (s *Server) changeLinks(w http.ResponseWriter, r *http.Request, u store.Use
 		"disable": func(ids []int64) error { return s.store.Disable(r.Context(), ids) },
 		"enable":  func(ids []int64) error { return s.store.Enable(r.Context(), ids) },
 		"delete":  func(ids []int64) error { return s.store.Delete(r.Context(), ids) },
+		"dismiss": func(ids []int64) error { return s.store.Dismiss(r.Context(), ids) },
 	}[action]
 	if do == nil {
 		fail(w, http.StatusNotFound, "", "There is no such action.")

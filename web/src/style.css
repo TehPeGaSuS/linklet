@@ -57,7 +57,7 @@ h1 span { display: block; }
 
 .panel { background: var(--panel); border-radius: 1.5rem; padding: clamp(1.25rem, 3.5vw, 2.25rem); }
 
-textarea {
+#url {
   display: block;
   width: 100%;
   max-height: 40vh;
@@ -74,14 +74,14 @@ textarea {
   overflow-wrap: anywhere;
   transition: font-stretch 0.25s ease-out;
 }
-textarea:focus { outline: none; border-color: var(--pink-press); }
-textarea::placeholder { color: var(--soft); opacity: 1; }
+#url:focus { outline: none; border-color: var(--pink-press); }
+#url::placeholder { color: var(--soft); opacity: 1; }
 
 .error { margin: 0.5rem 0 0; color: var(--error); font-weight: 600; }
 .error:empty { display: none; }
 
 .controls { display: flex; flex-wrap: wrap; gap: 1.25rem; align-items: flex-end; margin-top: 1.75rem; }
-.ending { flex: 1 1 20rem; min-width: 0; align-self: flex-start; }
+.ending { flex: 1 1 100%; min-width: 0; align-self: flex-start; }
 .ending label { display: block; margin-bottom: 0.4rem; color: var(--soft); }
 .ending-box { display: flex; align-items: center; min-height: 3.25rem; padding: 0 0.9rem; border: 2px solid var(--line); border-radius: 0.6rem; }
 .ending-box:focus-within { border-color: var(--pink-press); }
@@ -91,6 +91,7 @@ textarea::placeholder { color: var(--soft); opacity: 1; }
 .main-button {
   display: inline-block;
   min-height: 3.25rem;
+  text-align: center;
   padding: 0.75rem 1.75rem;
   border: 0;
   border-radius: 0.6rem;
@@ -127,16 +128,40 @@ textarea::placeholder { color: var(--soft); opacity: 1; }
 
 .note { margin: 1.25rem 0 0; font-weight: 600; }
 .missing { max-width: 36rem; margin: 0 0 2rem; font-size: 1.25rem; overflow-wrap: anywhere; }
+.box { width: 100%; min-height: 3.25rem; padding: 0.7rem 0.9rem; border: 2px solid var(--line); border-radius: 0.6rem; background: none; }
+.box:focus { outline: none; border-color: var(--pink-press); }
+.box::placeholder { color: var(--soft); opacity: 1; }
+input[type="checkbox"], input[type="radio"] { width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--pink); flex: none; }
+textarea.box { display: block; resize: vertical; }
+
+.robot { align-self: center; }
+.robot label { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; font-weight: 600; cursor: pointer; }
+.robot { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.75rem; }
+.robot-state { color: var(--soft); }
+.robot .error { flex-basis: 100%; margin: 0; }
+
+.page-title { font-size: clamp(2rem, 5vw, 3.25rem); font-stretch: 125%; margin-bottom: 1.25rem; }
+.fields { display: grid; gap: 1.5rem; max-width: 44rem; }
+.fields > div > label, .fields legend { display: block; margin-bottom: 0.4rem; padding: 0; color: var(--soft); }
+.fields fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.choice { display: flex; align-items: center; gap: 0.75rem; min-height: 2.5rem; cursor: pointer; }
+.fields .send { margin: 0; justify-content: space-between; }
+
+.warned-label { margin: 0; color: var(--soft); }
+.warned-to { max-height: 9rem; margin: 0.25rem 0 0; overflow: auto; font-size: 1.25rem; font-weight: 650; overflow-wrap: anywhere; }
+
+footer { margin-top: 3rem; }
+a.quiet-button { display: inline-flex; align-items: center; color: inherit; }
 noscript { display: block; max-width: 40rem; margin: 4rem auto; padding: 0 1rem; }
 
 /* The script measures the box here, which a moving width would upset. */
 @supports not (field-sizing: content) {
-  textarea { transition: none; }
+  #url { transition: none; }
 }
 @media (max-width: 34rem) {
   .controls .main-button { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
-  textarea { transition: none; }
+  #url { transition: none; }
   .short { animation: none; }
 }

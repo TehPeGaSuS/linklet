@@ -1,6 +1,6 @@
 import { api } from "./util.js";
 
-// A solution is prepared while the visitor is still typing.
+// The solution in progress, or waiting to be used.
 let ready = null; // { since, solution: Promise }
 const KEEP = 8 * 60 * 1000; // the server accepts it for 10 minutes
 
@@ -9,7 +9,7 @@ function work(challenge) {
     const worker = new Worker(new URL("./pow.worker.js", import.meta.url), { type: "module" });
     const fail = () => {
       worker.terminate();
-      reject({ status: 0, field: "", error: "Your browser couldn't finish the check that you're not a bot. Reload the page and try again." });
+      reject({ status: 0, field: "", error: "Your browser couldn't finish the check that you're not a robot. Reload the page and try again." });
     };
     worker.onerror = fail;
     worker.onmessage = ({ data }) => {

@@ -128,8 +128,9 @@ func (s *Store) SetURL(ctx context.Context, id int64, url string) error {
 	return oneRow(res, err)
 }
 
+// Disable turns links off and closes their reports.
 func (s *Store) Disable(ctx context.Context, ids []int64) error {
-	return s.each(ctx, ids, "UPDATE links SET disabled_at = COALESCE(disabled_at, unixepoch()) WHERE id = ? AND deleted_at IS NULL")
+	return s.each(ctx, ids, "UPDATE links SET disabled_at = COALESCE(disabled_at, unixepoch()) WHERE id = ? AND deleted_at IS NULL", dropReports)
 }
 
 func (s *Store) Enable(ctx context.Context, ids []int64) error {
@@ -138,19 +139,21 @@ func (s *Store) Enable(ctx context.Context, ids []int64) error {
 
 // Delete forgets everything about the links except that the slugs are taken.
 func (s *Store) Delete(ctx context.Context, ids []int64) error {
-	return s.each(ctx, ids, "UPDATE links SET url = '', owner_id = NULL, disabled_at = NULL, deleted_at = unixepoch() WHERE id = ? AND deleted_at IS NULL")
+	return s.each(ctx, ids, "UPDATE links SET url = '', owner_id = NULL, disabled_at = NULL, deleted_at = unixepoch() WHERE id = ? AND deleted_at IS NULL", dropReports)
 }
 
-// each runs query for every ID, or for none if one fails.
-func (s *Store) each(ctx context.Context, ids []int64, query string) error {
+// each runs the queries for every ID, or for none if one fails.
+func (s *Store) each(ctx context.Context, ids []int64, queries ...string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
 	for _, id := range ids {
-		if _, err := tx.ExecContext(ctx, query, id); err != nil {
-			return err
+		for _, q := range queries {
+			if _, err := tx.ExecContext(ctx, q, id); err != nil {
+				return err
+			}
 		}
 	}
 	return tx.Commit()

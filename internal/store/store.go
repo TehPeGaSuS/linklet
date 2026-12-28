@@ -49,6 +49,22 @@ var migrations = []string{
 		expires_at INTEGER NOT NULL
 	);
 	CREATE INDEX sessions_user ON sessions(user_id);`,
+	// Reports are open until the admin decides, then their rows go away.
+	`CREATE TABLE secrets (
+		name  TEXT PRIMARY KEY,
+		value BLOB NOT NULL
+	);
+	CREATE TABLE reports (
+		id         INTEGER PRIMARY KEY,
+		link_id    INTEGER NOT NULL REFERENCES links(id) ON DELETE CASCADE,
+		reporter   BLOB NOT NULL,
+		reason     TEXT NOT NULL,
+		details    TEXT NOT NULL,
+		email      TEXT NOT NULL,
+		created_at INTEGER NOT NULL,
+		UNIQUE (link_id, reporter)
+	);
+	ALTER TABLE links ADD COLUMN dismissed_at INTEGER;`,
 }
 
 type Store struct{ db *sql.DB }
@@ -104,21 +120,22 @@ func (s *Store) Create(ctx context.Context, slug, url string, owner int64) error
 	return err
 }
 
-// Destination returns where a slug points to.
-func (s *Store) Destination(ctx context.Context, slug string) (string, error) {
-	var u string
+// Destination returns where a slug points to, and whether to warn visitors
+// because the link was reported.
+func (s *Store) Destination(ctx context.Context, slug string) (u string, warn bool, err error) {
 	var disabled, deleted bool
-	err := s.db.QueryRowContext(ctx, "SELECT url, disabled_at IS NOT NULL, deleted_at IS NOT NULL FROM links WHERE slug = ?", slug).
-		Scan(&u, &disabled, &deleted)
+	err = s.db.QueryRowContext(ctx, `SELECT url, disabled_at IS NOT NULL, deleted_at IS NOT NULL,
+			dismissed_at IS NULL AND (SELECT count(*) FROM reports WHERE link_id = links.id) >= ?
+		FROM links WHERE slug = ?`, WarnAfter, slug).Scan(&u, &disabled, &deleted, &warn)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
-		return "", ErrNotFound
+		return "", false, ErrNotFound
 	case err != nil:
-		return "", err
+		return "", false, err
 	case deleted:
-		return "", ErrDeleted
+		return "", false, ErrDeleted
 	case disabled:
-		return "", ErrDisabled
+		return "", false, ErrDisabled
 	}
-	return u, nil
+	return u, warn, nil
 }

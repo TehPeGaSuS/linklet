@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"io/fs"
 	"log"
 	"mime"
@@ -37,13 +38,15 @@ type Server struct {
 	captcha *captcha
 	// links made per visitor
 	creations *limiter
+	reports   *limiter
 	hashing   chan struct{} // limits how many passwords are checked at once
 }
 
 // New returns the handler for the whole site. dist is the built front end.
 func New(st *store.Store, dist fs.FS, baseURL string, trustedProxies []string) (http.Handler, error) {
 	s := &Server{store: st, dist: dist, baseURL: strings.TrimRight(baseURL, "/"),
-		logins: newThrottle(), captcha: newCaptcha(), creations: newLimiter(linksPerHour, linksPerDay), hashing: make(chan struct{}, 2)}
+		logins: newThrottle(), captcha: newCaptcha(), creations: newLimiter(linksPerHour, linksPerDay),
+		reports: newLimiter(reportsPerHour, reportsPerDay), hashing: make(chan struct{}, 2)}
 	for _, p := range trustedProxies {
 		prefix, err := parsePrefix(p)
 		if err != nil {
@@ -73,6 +76,8 @@ func New(st *store.Store, dist fs.FS, baseURL string, trustedProxies []string) (
 	mux.HandleFunc("GET /", s.notFound)
 	mux.HandleFunc("POST /api/links", s.create)
 	mux.HandleFunc("GET /api/captcha", s.getCaptcha)
+	mux.HandleFunc("GET /report", func(w http.ResponseWriter, r *http.Request) { s.page(w, http.StatusOK, "report") })
+	mux.HandleFunc("POST /api/reports", s.report)
 	files := http.FileServerFS(dist)
 	mux.HandleFunc("GET /assets/{file}", func(w http.ResponseWriter, r *http.Request) {
 		if _, err := fs.Stat(dist, "assets/"+r.PathValue("file")); err != nil {
@@ -95,12 +100,17 @@ func headers(next http.Handler) http.Handler {
 	})
 }
 
-// page sends the front end and tells it which page to show.
-func (s *Server) page(w http.ResponseWriter, status int, name string) {
+// page sends the front end and tells it which page to show, in data-page.
+// The warning page also gets the destination.
+func (s *Server) page(w http.ResponseWriter, status int, name string, dest ...string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.WriteHeader(status)
-	w.Write(bytes.Replace(s.index, []byte("<html "), []byte(`<html data-page="`+name+`" `), 1))
+	attrs := `<html data-page="` + name + `" `
+	if len(dest) > 0 {
+		attrs += `data-to="` + html.EscapeString(dest[0]) + `" `
+	}
+	w.Write(bytes.Replace(s.index, []byte("<html "), []byte(attrs), 1))
 }
 
 func (s *Server) notFound(w http.ResponseWriter, r *http.Request) {
@@ -108,7 +118,7 @@ func (s *Server) notFound(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) follow(w http.ResponseWriter, r *http.Request) {
-	dest, err := s.store.Destination(r.Context(), r.PathValue("slug"))
+	dest, warn, err := s.store.Destination(r.Context(), r.PathValue("slug"))
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		s.notFound(w, r)
@@ -122,6 +132,11 @@ func (s *Server) follow(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		log.Printf("look up link: %v", err)
 		http.Error(w, "Something went wrong here. Try again in a moment.", http.StatusInternalServerError)
+		return
+	}
+	if warn {
+		w.Header().Set("X-Robots-Tag", "noindex")
+		s.page(w, http.StatusOK, "warning", dest)
 		return
 	}
 	// 302 and no-store: every click reaches us, and edits work at once.
@@ -173,8 +188,7 @@ func (s *Server) createFor(w http.ResponseWriter, r *http.Request, owner int64) 
 	undo := func() {}
 	if owner == 0 {
 		if !s.captcha.accept(in.Captcha) {
-			// The page knows this field and tries once more by itself.
-			fail(w, http.StatusForbidden, "captcha", "The check that you're not a bot didn't work. Try again.")
+			badCaptcha(w)
 			return
 		}
 		var wait time.Duration

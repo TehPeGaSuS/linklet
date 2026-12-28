@@ -50,8 +50,8 @@ func (c *client) login(pw string) int {
 	return code
 }
 
-func adminSite(t *testing.T, base string) (*client, *store.Store) {
-	h, st := newSite(t, base)
+func adminSite(t *testing.T, base string, proxies ...string) (*client, *store.Store) {
+	h, st := newSite(t, base, proxies...)
 	if created, err := st.SetAdmin(context.Background(), "walter", password.Hash(pw)); err != nil || !created {
 		t.Fatal(created, err)
 	}

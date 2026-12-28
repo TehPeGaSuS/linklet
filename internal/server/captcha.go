@@ -106,3 +106,9 @@ func (s *Server) getCaptcha(w http.ResponseWriter, r *http.Request) {
 	recent := s.creations.lastHour(s.visitor(r))
 	reply(w, http.StatusOK, s.captcha.issue(baseWork<<min(recent/5, 3)))
 }
+
+// badCaptcha refuses a request. The page knows this field and tries once more
+// by itself, for example after the server restarted.
+func badCaptcha(w http.ResponseWriter) {
+	fail(w, http.StatusForbidden, "captcha", "The check that you're not a robot didn't work. Try again.")
+}

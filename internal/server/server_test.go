@@ -12,7 +12,7 @@ import (
 	"linklet/internal/store"
 )
 
-func newSite(t *testing.T, base string) (http.Handler, *store.Store) {
+func newSite(t *testing.T, base string, proxies ...string) (http.Handler, *store.Store) {
 	t.Helper()
 	st, err := store.Open(filepath.Join(t.TempDir(), "t.db"))
 	if err != nil {
@@ -23,7 +23,7 @@ func newSite(t *testing.T, base string) (http.Handler, *store.Store) {
 		"index.html":    {Data: []byte("<html lang=en>")},
 		"assets/app.js": {Data: []byte("1")},
 		"favicon.svg":   {Data: []byte("<svg/>")},
-	}, base, []string{"127.0.0.1"})
+	}, base, append(proxies, "127.0.0.1"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +35,7 @@ func init() { baseWork = 500 }
 // solved adds a solved captcha to the body of a new link.
 func solved(h http.Handler, path, body string) string {
 	var in map[string]any
-	if path != "/api/links" || json.Unmarshal([]byte(body), &in) != nil || in == nil {
+	if path != "/api/links" && path != "/api/reports" || json.Unmarshal([]byte(body), &in) != nil || in == nil {
 		return body
 	}
 	in["captcha"] = solve(h, "192.0.2.1:1")

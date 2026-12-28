@@ -21,7 +21,7 @@ func TestStore(t *testing.T) {
 	if err := s.Create(ctx, "hello", "https://other.example/", 0); !errors.Is(err, ErrExists) {
 		t.Fatalf("same slug in another case: %v", err)
 	}
-	if _, err := s.Destination(ctx, "nope"); !errors.Is(err, ErrNotFound) {
+	if _, _, err := s.Destination(ctx, "nope"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("missing slug: %v", err)
 	}
 	s.Close()
@@ -31,7 +31,7 @@ func TestStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	if u, err := s.Destination(ctx, "HELLO"); err != nil || u != "https://example.com/" {
+	if u, _, err := s.Destination(ctx, "HELLO"); err != nil || u != "https://example.com/" {
 		t.Fatalf("got %q, %v", u, err)
 	}
 }
