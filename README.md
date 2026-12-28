@@ -3,8 +3,8 @@
 A small link shortener that needs no account. One Go binary with the web page
 built in, and a SQLite file.
 
-**Early work:** there are no blocklists yet, so don't put
-it on the internet. It listens on localhost by default.
+**Early work:** it isn't finished, so expect changes. It listens on localhost by
+default.
 
 ## Build and run
 
@@ -28,6 +28,14 @@ that admin's sessions. It works while the site is running.
 Behind a reverse proxy, set `base_url` to the public `https://` address, so that
 the login cookie is only sent over HTTPS. The proxy must add the visitor's
 address to `X-Forwarded-For`, which Apache's `ProxyPass` does by itself.
+
+## Blocklists
+
+Once a day, Linklet downloads two lists from
+[HaGeZi](https://github.com/hagezi/dns-blocklists): dangerous sites and other
+link shorteners. Links are compared with them on your server, so nothing about
+your links is sent anywhere. You can switch the lists off in the panel, and
+block or allow domains of your own.
 
 ## Development
 

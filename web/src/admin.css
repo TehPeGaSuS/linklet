@@ -60,3 +60,17 @@ dialog h2 { margin: 0 0 0.75rem; font-size: 1.6rem; font-stretch: 120%; line-hei
   .row { flex-wrap: wrap; }
   .row-actions { flex-basis: 100%; padding-left: 2.15rem; column-gap: 1.25rem; }
 }
+
+.blocklists { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr)); gap: 1.25rem; align-items: start; }
+.blocklists > :first-child { grid-column: 1 / -1; }
+.blocklists h2 { margin: 0 0 0.35rem; font-size: 1.35rem; font-stretch: 120%; line-height: 1.2; }
+.blocklists section > p, .lists li > p:not(.error) { margin: 0; color: var(--soft); }
+.lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: 1.25rem 2rem; margin: 1.25rem 0 0.75rem; padding: 0; list-style: none; }
+.lists label { display: flex; align-items: center; gap: 0.75rem; min-height: 2.25rem; font-size: 1.125rem; cursor: pointer; }
+.add-domain { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1rem; }
+.add-domain .box { flex: 1 1 10rem; width: auto; min-width: 0; }
+.add-domain .error { flex-basis: 100%; margin: 0; }
+.domains { max-height: 24rem; margin: 0.75rem 0 0; padding: 0; overflow: auto; list-style: none; }
+.domains li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; border-top: 1px solid color-mix(in srgb, var(--line) 45%, transparent); }
+.domains li:first-child { border-top: 0; }
+.domains span { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }

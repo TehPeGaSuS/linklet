@@ -137,12 +137,13 @@ func (s *Server) listReports(w http.ResponseWriter, r *http.Request, _ store.Use
 	}
 	type item struct {
 		linkItem
+		Listed  bool     `json:"listed"`
 		Warning bool     `json:"warning"`
 		Reports []report `json:"reports"`
 	}
 	out := make([]item, len(list))
 	for i, l := range list {
-		out[i] = item{linkItem: s.item(r, l.Link), Warning: l.Warning}
+		out[i] = item{linkItem: s.item(r, l.Link), Listed: l.Listed, Warning: l.Warning, Reports: []report{}}
 		for _, x := range l.Reports {
 			out[i].Reports = append(out[i].Reports, report(x))
 		}

@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"linklet/internal/blocklist"
 	"linklet/internal/links"
 	"linklet/internal/store"
 )
@@ -39,12 +40,13 @@ type Server struct {
 	// links made per visitor
 	creations *limiter
 	reports   *limiter
+	lists     *blocklist.Manager
 	hashing   chan struct{} // limits how many passwords are checked at once
 }
 
 // New returns the handler for the whole site. dist is the built front end.
-func New(st *store.Store, dist fs.FS, baseURL string, trustedProxies []string) (http.Handler, error) {
-	s := &Server{store: st, dist: dist, baseURL: strings.TrimRight(baseURL, "/"),
+func New(st *store.Store, lists *blocklist.Manager, dist fs.FS, baseURL string, trustedProxies []string) (http.Handler, error) {
+	s := &Server{store: st, lists: lists, dist: dist, baseURL: strings.TrimRight(baseURL, "/"),
 		logins: newThrottle(), captcha: newCaptcha(), creations: newLimiter(linksPerHour, linksPerDay),
 		reports: newLimiter(reportsPerHour, reportsPerDay), hashing: make(chan struct{}, 2)}
 	for _, p := range trustedProxies {
@@ -175,7 +177,7 @@ func (s *Server) createFor(w http.ResponseWriter, r *http.Request, owner int64) 
 	if !read(w, r, &in) {
 		return
 	}
-	dest, err := links.CleanURL(in.URL, s.host, hostname(r.Host))
+	dest, err := s.destination(r, in.URL)
 	slug := strings.TrimSpace(in.Slug)
 	if err == nil && slug != "" {
 		err = links.CheckSlug(slug)
@@ -209,6 +211,18 @@ func (s *Server) createFor(w http.ResponseWriter, r *http.Request, owner int64) 
 	default:
 		reply(w, http.StatusCreated, map[string]string{"slug": slug, "short_url": s.base(r) + "/" + slug, "url": dest})
 	}
+}
+
+// destination checks a link someone wants to shorten.
+func (s *Server) destination(r *http.Request, raw string) (string, error) {
+	dest, err := links.CleanURL(raw, s.host, hostname(r.Host))
+	if err != nil {
+		return "", err
+	}
+	if v := s.lists.Check(dest); v != blocklist.Fine {
+		return "", &links.Error{Field: "url", Message: v.Message()}
+	}
+	return dest, nil
 }
 
 // save stores the link under slug, or under a random one if slug is empty.

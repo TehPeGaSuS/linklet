@@ -107,3 +107,47 @@ func TestReports(t *testing.T) {
 		t.Errorf("reports are public: %d", code)
 	}
 }
+
+func TestBlockedSites(t *testing.T) {
+	c, _ := adminSite(t, "")
+	if code, _ := c.do("GET", "/api/admin/blocklists", nil); code != 401 {
+		t.Errorf("blocklists are public: %d", code)
+	}
+	if code, _ := c.do("POST", "/api/admin/blocklists/rules", map[string]string{"domain": "x.test", "action": "block"}); code != 401 {
+		t.Errorf("rules are public: %d", code)
+	}
+	c.login(pw)
+	rule := func(domain, action string, want int) {
+		t.Helper()
+		if code, out := c.do("POST", "/api/admin/blocklists/rules", map[string]string{"domain": domain, "action": action}); code != want {
+			t.Errorf("%s %s: %d %v", action, domain, code, out)
+		}
+	}
+	rule("https://Bad.example/page", "block", 200)
+	rule("*.other.example", "block", 200)
+	rule("ok.other.example", "allow", 200)
+	rule("com", "block", 422)
+	rule("bad.example", "explode", 422)
+	c.do("POST", "/api/admin/links", map[string]string{"url": "https://fine.example", "slug": "fine"})
+	for u, want := range map[string]int{"http://www.bad.example/": 422, "bad.example:8080": 422, "https://x.other.example": 422, "https://ok.other.example": 201} {
+		for _, path := range []string{"/api/links", "/api/admin/links"} {
+			if code, out := c.do("POST", path, map[string]string{"url": u}); code != want {
+				t.Errorf("%s %s: %d %v", path, u, code, out)
+			}
+		}
+	}
+	if code, _ := c.do("POST", "/api/admin/links/destination", map[string]any{"id": 1, "url": "https://bad.example"}); code != 422 {
+		t.Errorf("edit to a blocked site: %d", code)
+	}
+	rule("bad.example", "remove", 200)
+	if code, _ := c.do("POST", "/api/links", map[string]string{"url": "https://bad.example"}); code != 201 {
+		t.Errorf("after removing the rule: %d", code)
+	}
+	_, out := c.do("GET", "/api/admin/blocklists", nil)
+	if fmt.Sprint(out["blocked"], out["allowed"], len(out["lists"].([]any))) != "[other.example] [ok.other.example] 2" {
+		t.Error(out)
+	}
+	if code, _ := c.do("POST", "/api/admin/blocklists/enable", map[string]any{"name": "nope", "enabled": true}); code != 404 {
+		t.Errorf("unknown list: %d", code)
+	}
+}

@@ -10,7 +10,6 @@ import (
 	"log"
 	"net"
 	"net/http"
-	"net/netip"
 	"os"
 	"os/signal"
 	"syscall"
@@ -18,6 +17,7 @@ import (
 
 	"github.com/BurntSushi/toml"
 
+	"linklet/internal/blocklist"
 	"linklet/internal/server"
 	"linklet/internal/store"
 	"linklet/internal/web"
@@ -77,11 +77,17 @@ func run(cfg config) error {
 		return err
 	}
 	defer st.Close()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	lists, err := blocklist.New(ctx, st, blocklist.Sources)
+	if err != nil {
+		return err
+	}
 	dist, err := fs.Sub(web.Dist, "dist")
 	if err != nil {
 		return err
 	}
-	handler, err := server.New(st, dist, cfg.BaseURL, cfg.Proxies)
+	handler, err := server.New(st, lists, dist, cfg.BaseURL, cfg.Proxies)
 	if err != nil {
 		return err
 	}
@@ -89,13 +95,17 @@ func run(cfg config) error {
 	if err != nil {
 		return err
 	}
-	if a, err := netip.ParseAddrPort(ln.Addr().String()); err == nil && !a.Addr().IsLoopback() {
-		log.Print("warning: reachable from other machines, and there are no blocklists yet")
-	}
 	srv := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 20 * time.Second,
 		WriteTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
+	updates := make(chan struct{})
+	go func() {
+		lists.Run(ctx)
+		close(updates)
+	}()
+	defer func() {
+		stop()
+		<-updates // before the database closes
+	}()
 	done := make(chan error, 1)
 	go func() { done <- srv.Serve(ln) }()
 	log.Printf("listening on http://%s", ln.Addr())
@@ -104,7 +114,7 @@ func run(cfg config) error {
 		return err
 	case <-ctx.Done():
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	last, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	return srv.Shutdown(ctx)
+	return srv.Shutdown(last)
 }

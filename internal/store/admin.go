@@ -122,9 +122,9 @@ func (s *Store) Links(ctx context.Context, search string, before int64, limit in
 	return list, rows.Err()
 }
 
-// SetURL changes the destination of a link.
+// SetURL changes the destination of a link, to one that is not blocked.
 func (s *Store) SetURL(ctx context.Context, id int64, url string) error {
-	res, err := s.db.ExecContext(ctx, "UPDATE links SET url = ? WHERE id = ? AND deleted_at IS NULL", url, id)
+	res, err := s.db.ExecContext(ctx, "UPDATE links SET url = ?, flag = 0 WHERE id = ? AND deleted_at IS NULL", url, id)
 	return oneRow(res, err)
 }
 
@@ -139,7 +139,7 @@ func (s *Store) Enable(ctx context.Context, ids []int64) error {
 
 // Delete forgets everything about the links except that the slugs are taken.
 func (s *Store) Delete(ctx context.Context, ids []int64) error {
-	return s.each(ctx, ids, "UPDATE links SET url = '', owner_id = NULL, disabled_at = NULL, deleted_at = unixepoch() WHERE id = ? AND deleted_at IS NULL", dropReports)
+	return s.each(ctx, ids, "UPDATE links SET url = '', flag = 0, owner_id = NULL, disabled_at = NULL, deleted_at = unixepoch() WHERE id = ? AND deleted_at IS NULL", dropReports)
 }
 
 // each runs the queries for every ID, or for none if one fails.

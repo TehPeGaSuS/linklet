@@ -221,7 +221,7 @@ function Warning() {
         <span class="stretchy h-long">Careful.</span>
       </h1>
       <p class="missing">
-        Several people reported this link, and nobody has checked it yet. It may try to steal passwords or harm your device.
+        This link was reported several times, or it leads to a site on a blocklist. It may try to steal passwords or harm your device.
       </p>
       <div class="panel">
         <p class="warned-label">It goes to</p>

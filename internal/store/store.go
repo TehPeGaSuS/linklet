@@ -65,7 +65,30 @@ var migrations = []string{
 		UNIQUE (link_id, reporter)
 	);
 	ALTER TABLE links ADD COLUMN dismissed_at INTEGER;`,
+	// flag is set for links to blocked sites, see the constants below.
+	`ALTER TABLE links ADD COLUMN flag INTEGER NOT NULL DEFAULT 0;
+	CREATE INDEX links_flagged ON links(id) WHERE flag = 1;
+	CREATE TABLE blocklists (
+		name       TEXT PRIMARY KEY,
+		enabled    INTEGER NOT NULL DEFAULT 1,
+		body       BLOB, -- the list, gzipped
+		domains    INTEGER NOT NULL DEFAULT 0,
+		etag       TEXT NOT NULL DEFAULT '',
+		updated_at INTEGER NOT NULL DEFAULT 0,
+		tried_at   INTEGER NOT NULL DEFAULT 0,
+		error      TEXT NOT NULL DEFAULT ''
+	);
+	CREATE TABLE domain_rules (
+		domain  TEXT PRIMARY KEY,
+		blocked INTEGER NOT NULL -- 0 is always allowed
+	);`,
 }
+
+const (
+	flagNone      = 0
+	flagOpen      = 1 // goes to a blocked site
+	flagDismissed = 2 // same, but the admin says it is fine
+)
 
 type Store struct{ db *sql.DB }
 
@@ -121,11 +144,11 @@ func (s *Store) Create(ctx context.Context, slug, url string, owner int64) error
 }
 
 // Destination returns where a slug points to, and whether to warn visitors
-// because the link was reported.
+// because the link was reported or goes to a blocked site.
 func (s *Store) Destination(ctx context.Context, slug string) (u string, warn bool, err error) {
 	var disabled, deleted bool
 	err = s.db.QueryRowContext(ctx, `SELECT url, disabled_at IS NOT NULL, deleted_at IS NOT NULL,
-			dismissed_at IS NULL AND (SELECT count(*) FROM reports WHERE link_id = links.id) >= ?
+			flag = 1 OR dismissed_at IS NULL AND (SELECT count(*) FROM reports WHERE link_id = links.id) >= ?
 		FROM links WHERE slug = ?`, WarnAfter, slug).Scan(&u, &disabled, &deleted, &warn)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):

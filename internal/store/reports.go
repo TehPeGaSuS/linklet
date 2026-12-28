@@ -20,6 +20,7 @@ type Report struct {
 
 type ReportedLink struct {
 	Link
+	Listed  bool // goes to a blocked site
 	Warning bool // visitors see the warning page
 	Reports []Report
 }
@@ -46,21 +47,26 @@ func (s *Store) AddReport(ctx context.Context, slug, from string, r Report) erro
 	return oneRow(res, err)
 }
 
-// CountReported returns how many links have open reports.
+const reportedLinks = `(SELECT id FROM links WHERE disabled_at IS NULL AND deleted_at IS NULL
+	AND id IN (SELECT link_id FROM reports UNION SELECT id FROM links WHERE flag = 1))`
+
+// CountReported returns how many links the admin should look at.
 func (s *Store) CountReported(ctx context.Context) (n int, err error) {
-	err = s.db.QueryRowContext(ctx, "SELECT count(DISTINCT link_id) FROM reports").Scan(&n)
+	err = s.db.QueryRowContext(ctx, "SELECT count(*) FROM "+reportedLinks).Scan(&n)
 	return n, err
 }
 
-// Reported lists links with open reports, the most reported first.
+// Reported lists links with open reports or to blocked sites, the most
+// reported first. A blocked site counts as much as a warning.
 func (s *Store) Reported(ctx context.Context, limit int) ([]ReportedLink, error) {
 	rows, err := s.db.QueryContext(ctx, `WITH top AS (
-			SELECT link_id, count(*) AS n, max(created_at) AS latest FROM reports
-			GROUP BY link_id ORDER BY n DESC, latest DESC LIMIT ?)
-		SELECT l.id, l.slug, l.url, l.created_at, l.dismissed_at IS NULL AND top.n >= ?,
-			r.reason, r.details, r.email, r.created_at
-		FROM top JOIN links l ON l.id = top.link_id JOIN reports r ON r.link_id = l.id
-		ORDER BY top.n DESC, top.latest DESC, l.id, r.created_at DESC, r.id DESC`, limit, WarnAfter)
+			SELECT l.id, count(r.id) AS n, count(r.id) + (l.flag = 1) * ?1 AS weight, coalesce(max(r.created_at), 0) AS latest
+			FROM links l LEFT JOIN reports r ON r.link_id = l.id WHERE l.id IN `+reportedLinks+`
+			GROUP BY l.id ORDER BY weight DESC, latest DESC, l.id DESC LIMIT ?2)
+		SELECT l.id, l.slug, l.url, l.created_at, l.flag = 1, l.flag = 1 OR l.dismissed_at IS NULL AND top.n >= ?1,
+			coalesce(r.reason, ''), coalesce(r.details, ''), coalesce(r.email, ''), coalesce(r.created_at, 0)
+		FROM top JOIN links l ON l.id = top.id LEFT JOIN reports r ON r.link_id = l.id
+		ORDER BY top.weight DESC, top.latest DESC, l.id DESC, r.created_at DESC, r.id DESC`, WarnAfter, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -69,21 +75,25 @@ func (s *Store) Reported(ctx context.Context, limit int) ([]ReportedLink, error)
 	for rows.Next() {
 		var l ReportedLink
 		var r Report
-		if err := rows.Scan(&l.ID, &l.Slug, &l.URL, &l.CreatedAt, &l.Warning, &r.Reason, &r.Details, &r.Email, &r.CreatedAt); err != nil {
+		if err := rows.Scan(&l.ID, &l.Slug, &l.URL, &l.CreatedAt, &l.Listed, &l.Warning, &r.Reason, &r.Details, &r.Email, &r.CreatedAt); err != nil {
 			return nil, err
 		}
 		if n := len(list); n == 0 || list[n-1].ID != l.ID {
 			list = append(list, l)
 		}
-		last := &list[len(list)-1]
-		last.Reports = append(last.Reports, r)
+		if r.Reason != "" {
+			last := &list[len(list)-1]
+			last.Reports = append(last.Reports, r)
+		}
 	}
 	return list, rows.Err()
 }
 
-// Dismiss drops the reports. The links never get a warning page again.
+// Dismiss drops the reports. More reports won't bring the warning page back,
+// and being on a blocklist won't either, unless the site leaves the lists and
+// is listed again.
 func (s *Store) Dismiss(ctx context.Context, ids []int64) error {
-	return s.each(ctx, ids, "UPDATE links SET dismissed_at = unixepoch() WHERE id = ? AND deleted_at IS NULL", dropReports)
+	return s.each(ctx, ids, "UPDATE links SET dismissed_at = unixepoch(), flag = CASE flag WHEN 1 THEN 2 ELSE flag END WHERE id = ? AND deleted_at IS NULL", dropReports)
 }
 
 const dropReports = "DELETE FROM reports WHERE link_id = ?"

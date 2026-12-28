@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import "./admin.css";
+import Blocklists from "./blocklists.jsx";
 import { reasons } from "./report.jsx";
 import { api, copyText } from "./util.js";
 
@@ -275,11 +276,12 @@ function Reports({ call, change, say, onTotal }) {
           <p class="row-top">
             {/* Not a link: one wrong click would open the reported page. */}
             <strong class="slug stretchy">{link.slug}</strong>
-            <span>{link.reports.length === 1 ? "1 report" : `${link.reports.length} reports`}</span>
+            {link.reports.length > 0 && <span>{link.reports.length === 1 ? "1 report" : `${link.reports.length} reports`}</span>}
             {link.warning && <span class="state">Visitors see a warning</span>}
           </p>
           <p class="dest">{link.url}</p>
           <ul class="reports">
+            {link.listed && <li><strong>Found on a blocklist</strong></li>}
             {link.reports.map((report, i) => (
               <li key={i}>
                 <strong>{reasons[report.reason]}</strong>
@@ -302,7 +304,8 @@ function Reports({ call, change, say, onTotal }) {
   );
 }
 
-const currentView = () => (location.hash === "#reports" ? "reports" : "links");
+const views = { links: "Links", reports: "Reports", blocklists: "Blocklists" };
+const currentView = () => (views[location.hash.slice(1)] ? location.hash.slice(1) : "links");
 
 function Panel({ username, onLogout }) {
   const [view, setView] = useState(currentView);
@@ -354,19 +357,22 @@ function Panel({ username, onLogout }) {
   return (
     <main>
       <div class="admin-head">
-        <h1 class="admin-title stretchy">{view === "reports" ? "Reports" : "Links"}</h1>
+        <h1 class="admin-title stretchy">{views[view]}</h1>
         <div class="who">
           <nav class="views" aria-label="Panel">
-            <a class="quiet-button" href="#links" aria-current={view === "links" ? "page" : undefined}>Links</a>
-            <a class="quiet-button" href="#reports" aria-current={view === "reports" ? "page" : undefined}>Reports{total > 0 && ` (${total})`}</a>
+            {Object.entries(views).map(([name, title]) => (
+              <a key={name} class="quiet-button" href={`#${name}`} aria-current={view === name ? "page" : undefined}>
+                {title}{name === "reports" && total > 0 && ` (${total})`}
+              </a>
+            ))}
           </nav>
           <button class="quiet-button" type="button" onClick={() => logout(false)}>Log out {username}</button>
           <button class="quiet-button" type="button" onClick={() => logout(true)}>Log out everywhere</button>
         </div>
       </div>
-      {view === "reports"
-        ? <Reports call={call} change={change} say={say} onTotal={setTotal} />
-        : <Links call={call} change={change} say={say} />}
+      {view === "links" && <Links call={call} change={change} say={say} />}
+      {view === "reports" && <Reports call={call} change={change} say={say} onTotal={setTotal} />}
+      {view === "blocklists" && <Blocklists call={call} say={say} onChange={recount} />}
       <p class={message ? "toast" : "offscreen"} role="status">{message}</p>
     </main>
   );

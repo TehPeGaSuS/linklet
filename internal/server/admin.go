@@ -37,6 +37,10 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 		reply(w, http.StatusOK, map[string]string{"username": u.Username})
 	}))
 	mux.HandleFunc("GET /api/admin/reports", s.admin(s.listReports))
+	mux.HandleFunc("GET /api/admin/blocklists", s.admin(s.listBlocklists))
+	mux.HandleFunc("POST /api/admin/blocklists/update", s.admin(s.updateBlocklists))
+	mux.HandleFunc("POST /api/admin/blocklists/enable", s.admin(s.enableBlocklist))
+	mux.HandleFunc("POST /api/admin/blocklists/rules", s.admin(s.setDomainRule))
 	mux.HandleFunc("GET /api/admin/links", s.admin(s.listLinks))
 	mux.HandleFunc("POST /api/admin/links", s.admin(func(w http.ResponseWriter, r *http.Request, u store.User) {
 		s.createFor(w, r, u.ID)
@@ -210,7 +214,7 @@ func (s *Server) setDestination(w http.ResponseWriter, r *http.Request, u store.
 	if !read(w, r, &in) {
 		return
 	}
-	dest, err := links.CleanURL(in.URL, s.host, hostname(r.Host))
+	dest, err := s.destination(r, in.URL)
 	if err != nil {
 		fail(w, http.StatusUnprocessableEntity, "url", err.Error())
 		return
