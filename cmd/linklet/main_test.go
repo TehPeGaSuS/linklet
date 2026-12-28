@@ -18,7 +18,7 @@ func TestSetTimeZone(t *testing.T) {
 	if err := setTimeZone("Europe/Pariss"); err == nil {
 		t.Error("made-up zone accepted")
 	}
-	for _, tz := range []string{"", ":/etc/localtime"} {
+	for _, tz := range []string{"", "Etc/UTC", ":/etc/localtime"} {
 		if err := setTimeZone(tz); err != nil {
 			t.Error(tz, err)
 		}
