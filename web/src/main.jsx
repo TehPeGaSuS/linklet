@@ -159,7 +159,23 @@ function Result({ link, onAgain }) {
   const [copied, setCopied] = useState("");
   const [qrButton, qr] = useQR(link.short_url);
   const heading = useRef();
+  const shortBox = useRef();
   const short = link.short_url.replace(/^https?:\/\//, "");
+  // The widest letters that keep the link on one line.
+  useLayoutEffect(() => {
+    const box = shortBox.current;
+    const fit = () => {
+      box.classList.add("measuring");
+      let width = 150;
+      do box.style.setProperty("--fit", `${width}%`);
+      while (box.scrollWidth > box.clientWidth && (width -= 5) >= 50);
+      box.classList.remove("measuring");
+    };
+    fit();
+    document.fonts?.ready.then(fit);
+    addEventListener("resize", fit);
+    return () => removeEventListener("resize", fit);
+  }, [short]);
   useEffect(() => heading.current.focus(), []);
   const copy = async (text, done) => {
     try {
@@ -178,7 +194,7 @@ function Result({ link, onAgain }) {
   return (
     <section class="panel">
       <h2 class="offscreen" tabIndex={-1} ref={heading}>Your short link</h2>
-      <a class="short stretchy" href={link.short_url} style={{ "--fit": `${widthFor(short, 16, 3)}%` }}>{short}</a>
+      <a class="short stretchy" href={link.short_url} ref={shortBox}>{short}</a>
       <p class="goes-to">
         Goes to <span class="long stretchy" title={link.url}>{link.url}</span>
       </p>
