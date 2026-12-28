@@ -206,3 +206,4 @@ noscript { display: block; max-width: 40rem; margin: 4rem auto; padding: 0 1rem;
 .confirm { display: flex; flex-basis: 100%; flex-wrap: wrap; gap: 0.5rem; padding: 0.5rem 0; }
 .mine li .confirm p { flex-basis: 100%; white-space: normal; }
 .mine li .confirm .error { color: var(--error); }
+html { scrollbar-gutter: stable; } /* pages with and without a scrollbar line up */
