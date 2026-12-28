@@ -8,6 +8,7 @@ import (
 	"testing/fstest"
 
 	"linklet/internal/blocklist"
+	"linklet/internal/clicks"
 )
 
 func TestSettings(t *testing.T) {
@@ -111,7 +112,7 @@ func TestSettings(t *testing.T) {
 	// Everything survives a restart.
 	lists, _ := blocklist.New(t.Context(), st, blocklist.Sources)
 	var dist fs.FS = fstest.MapFS{"index.html": {Data: []byte("<html lang=en>")}}
-	h, err := New(st, lists, dist, "", nil)
+	h, err := New(st, lists, clicks.New(st), dist, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,6 +7,7 @@ import { apiWithCaptcha } from "./captcha.js";
 import Manage from "./manage.jsx";
 import { MyLinks, remember } from "./mylinks.jsx";
 import { useQR } from "./qrbutton.jsx";
+import Preview from "./preview.jsx";
 import Report from "./report.jsx";
 import { RobotCheck } from "./robot.jsx";
 import { copyText, widthFor } from "./util.js";
@@ -173,8 +174,12 @@ function Result({ link, onAgain }) {
     };
     fit();
     document.fonts?.ready.then(fit);
-    addEventListener("resize", fit);
-    return () => removeEventListener("resize", fit);
+    const refit = () => {
+      box.classList.add("still"); // or the animation would play again
+      fit();
+    };
+    addEventListener("resize", refit);
+    return () => removeEventListener("resize", refit);
   }, [short]);
   useEffect(() => heading.current.focus(), []);
   const copy = async (text, done) => {
@@ -227,7 +232,7 @@ function Home() {
         remember(made);
         setLink(made);
       }} />}
-      {!paused && <p class="note">No account needed.</p>}
+      {!paused && <p class="note">No account needed. Add + to the end of any short link to see where it goes.</p>}
       <MyLinks />
     </main>
   );
@@ -269,11 +274,11 @@ function Warning() {
 
 function Footer() {
   const page = document.documentElement.dataset.page;
-  if (page === "admin" || page === "report") return null;
+  if (["admin", "report", "preview"].includes(page)) return null;
   const link = page === "warning" ? `?link=${encodeURIComponent(location.pathname.slice(1))}` : "";
   return (
     <footer>
-      <a class="quiet-button" href={`/report${link}`}>Report a short link</a>
+      <a class="text-link" href={`/report${link}`}>Report a short link</a>
     </footer>
   );
 }
@@ -291,6 +296,8 @@ function Page() {
       return <Report />;
     case "manage":
       return <Manage />;
+    case "preview":
+      return <Preview />;
     case "warning":
       return <Warning />;
     case "missing":
@@ -329,7 +336,7 @@ function App() {
     <>
       <header>
         <a class="wordmark stretchy" href="/">Linklet</a>
-        <button class="quiet-button" type="button" onClick={toggle}>
+        <button class="quiet-button small" type="button" onClick={toggle}>
           {theme === "dark" ? "Light theme" : "Dark theme"}
         </button>
       </header>

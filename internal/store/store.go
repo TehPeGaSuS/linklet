@@ -89,6 +89,15 @@ var migrations = []string{
 	// Only the hash of the secret in the manage link is kept.
 	`ALTER TABLE links ADD COLUMN manage_hash BLOB;
 	CREATE UNIQUE INDEX links_manage ON links(manage_hash) WHERE manage_hash IS NOT NULL;`,
+	// Daily totals, nothing about single visitors.
+	`CREATE TABLE clicks (
+		link_id INTEGER NOT NULL REFERENCES links(id) ON DELETE CASCADE,
+		kind    TEXT NOT NULL,
+		day     TEXT NOT NULL,
+		name    TEXT NOT NULL,
+		count   INTEGER NOT NULL,
+		PRIMARY KEY (link_id, kind, day, name)
+	) WITHOUT ROWID;`,
 }
 
 const (
@@ -151,22 +160,30 @@ func (s *Store) Create(ctx context.Context, slug, url string, owner int64, manag
 	return err
 }
 
-// Destination returns where a slug points to, and whether to warn visitors
-// because the link was reported warnAfter times or goes to a blocked site.
-func (s *Store) Destination(ctx context.Context, slug string, warnAfter int) (u string, warn bool, err error) {
+// Target is where a slug leads.
+type Target struct {
+	ID        int64
+	URL       string
+	CreatedAt int64
+	Warn      bool // it was reported often or goes to a blocked site
+}
+
+// Destination finds a slug. warnAfter is how many reports it takes to warn.
+func (s *Store) Destination(ctx context.Context, slug string, warnAfter int) (Target, error) {
+	var t Target
 	var disabled, deleted bool
-	err = s.db.QueryRowContext(ctx, `SELECT url, disabled_at IS NOT NULL, deleted_at IS NOT NULL,
+	err := s.db.QueryRowContext(ctx, `SELECT id, url, created_at, disabled_at IS NOT NULL, deleted_at IS NOT NULL,
 			flag = 1 OR dismissed_at IS NULL AND (SELECT count(*) FROM reports WHERE link_id = links.id) >= ?
-		FROM links WHERE slug = ?`, warnAfter, slug).Scan(&u, &disabled, &deleted, &warn)
+		FROM links WHERE slug = ?`, warnAfter, slug).Scan(&t.ID, &t.URL, &t.CreatedAt, &disabled, &deleted, &t.Warn)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
-		return "", false, ErrNotFound
+		return Target{}, ErrNotFound
 	case err != nil:
-		return "", false, err
+		return Target{}, err
 	case deleted:
-		return "", false, ErrDeleted
+		return Target{}, ErrDeleted
 	case disabled:
-		return "", false, ErrDisabled
+		return Target{}, ErrDisabled
 	}
-	return u, warn, nil
+	return t, nil
 }

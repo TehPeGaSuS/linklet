@@ -43,6 +43,7 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/admin/blocklists/rules", s.admin(s.setDomainRule))
 	mux.HandleFunc("GET /api/admin/settings", s.admin(s.getSettings))
 	mux.HandleFunc("POST /api/admin/settings", s.admin(s.saveSettings))
+	mux.HandleFunc("GET /api/admin/links/{id}/stats", s.admin(s.adminStats))
 	mux.HandleFunc("GET /api/admin/links", s.admin(s.listLinks))
 	mux.HandleFunc("POST /api/admin/links", s.admin(func(w http.ResponseWriter, r *http.Request, u store.User) {
 		s.createFor(w, r, u.ID)
@@ -170,10 +171,11 @@ type linkItem struct {
 	URL       string `json:"url"`
 	CreatedAt int64  `json:"created_at"`
 	Disabled  bool   `json:"disabled"`
+	Clicks    int    `json:"clicks"`
 }
 
 func (s *Server) item(r *http.Request, l store.Link) linkItem {
-	return linkItem{l.ID, l.Slug, s.base(r) + "/" + l.Slug, l.URL, l.CreatedAt, l.Disabled}
+	return linkItem{l.ID, l.Slug, s.base(r) + "/" + l.Slug, l.URL, l.CreatedAt, l.Disabled, l.Clicks}
 }
 
 func (s *Server) listLinks(w http.ResponseWriter, r *http.Request, _ store.User) {

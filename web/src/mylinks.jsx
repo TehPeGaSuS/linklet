@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { copyText } from "./util.js";
+import { api, copyText } from "./util.js";
 
 // Links made in this browser, newest first: { short_url, url, manage_url }.
 const KEY = "links";
@@ -28,9 +28,32 @@ export const remember = ({ short_url, url, manage_url }) => change((l) => [{ sho
 export const forget = (manage_url) => change((l) => l.filter((x) => x.manage_url !== manage_url));
 export const updateMine = (manage_url, url) => change((l) => l.map((x) => (x.manage_url === manage_url ? { ...x, url } : x)));
 
+function Confirm({ link, name, onClose }) {
+  const [problem, setProblem] = useState("");
+  const remove = async () => {
+    try {
+      await api("/api/manage/delete", { token: link.manage_url.split("#")[1] });
+    } catch (err) {
+      // 404: it is already gone, so only the list is left to clean up.
+      if (err.status !== 404) return setProblem(err.error);
+    }
+    forget(link.manage_url);
+  };
+  return (
+    <div class="confirm" role="group" aria-label={`Delete ${name}`}>
+      <p>Delete this link? It stops working for everyone, and nobody can use this ending again.</p>
+      <button class="quiet-button danger" type="button" onClick={remove} ref={(el) => el?.focus()}>Delete link</button>
+      <button class="quiet-button" type="button" onClick={() => forget(link.manage_url)}>Only remove from this list</button>
+      <button class="quiet-button" type="button" onClick={onClose}>Cancel</button>
+      <p class="error" role="alert">{problem}</p>
+    </div>
+  );
+}
+
 export function MyLinks() {
   const [links, setLinks] = useState(load);
   const [copied, setCopied] = useState("");
+  const [deleting, setDeleting] = useState(null); // a manage_url
   useEffect(() => {
     const refresh = () => setLinks(load());
     addEventListener("mylinks", refresh);
@@ -52,7 +75,7 @@ export function MyLinks() {
   return (
     <section class="mine">
       <h2 class="stretchy">Your links</h2>
-      <p>Only this browser remembers them. Removing one from the list doesn't delete the link.</p>
+      <p>Only this browser remembers them, so save the manage links of the ones that matter.</p>
       <ul>
         {links.map((link) => (
           <li key={link.manage_url}>
@@ -63,8 +86,9 @@ export function MyLinks() {
             <span class="mine-actions">
               <button class="quiet-button" type="button" aria-label={`Copy ${name(link)}`} onClick={() => copy(link)}>{copied === link.short_url ? "Copied" : "Copy"}</button>
               <a class="quiet-button" href={link.manage_url} aria-label={`Manage ${name(link)}`}>Manage</a>
-              <button class="quiet-button" type="button" aria-label={`Remove ${name(link)} from this list`} onClick={() => forget(link.manage_url)}>Remove</button>
+              <button class="quiet-button danger" type="button" aria-label={`Delete ${name(link)}`} onClick={() => setDeleting(link.manage_url)}>Delete</button>
             </span>
+            {deleting === link.manage_url && <Confirm link={link} name={name(link)} onClose={() => setDeleting(null)} />}
           </li>
         ))}
       </ul>

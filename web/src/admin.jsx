@@ -3,10 +3,12 @@ import "./admin.css";
 import Blocklists from "./blocklists.jsx";
 import { reasons } from "./report.jsx";
 import Settings from "./settings.jsx";
+import Stats from "./stats.jsx";
 import { api, copyText } from "./util.js";
 
 const days = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 const exact = new Intl.DateTimeFormat(undefined, { dateStyle: "full", timeStyle: "short" });
+const amount = new Intl.NumberFormat();
 const count = (n) => (n === 1 ? "1 link" : `${n} links`);
 
 function Login({ onLogin, notice }) {
@@ -100,6 +102,7 @@ function Destination({ link, call, onDone }) {
 
 function Row({ link, selected, onSelect, call, act, onURL, say }) {
   const [editing, setEditing] = useState(false);
+  const [stats, setStats] = useState(false);
   const copy = () => copyText(link.short_url).then(
     () => say(`Copied ${link.short_url}`),
     () => say("The browser refused to copy. Right-click the link to copy it."),
@@ -111,6 +114,7 @@ function Row({ link, selected, onSelect, call, act, onURL, say }) {
         <p class="row-top">
           <a class="slug stretchy" href={link.short_url} target="_blank" rel="noreferrer">{link.slug}</a>
           {link.disabled && <span class="state">Disabled</span>}
+          <span>{link.clicks === 1 ? "1 click" : `${amount.format(link.clicks)} clicks`}</span>
           <time dateTime={new Date(link.created_at * 1000).toISOString()} title={exact.format(link.created_at * 1000)}>
             {days.format(link.created_at * 1000)}
           </time>
@@ -126,12 +130,14 @@ function Row({ link, selected, onSelect, call, act, onURL, say }) {
       </div>
       <div class="row-actions">
         <button class="quiet-button" type="button" onClick={copy} aria-label={`Copy ${link.slug}`}>Copy</button>
+        <button class="quiet-button" type="button" aria-expanded={stats} onClick={() => setStats(!stats)} aria-label={`Stats of ${link.slug}`}>Stats</button>
         <button class="quiet-button" type="button" onClick={() => setEditing(!editing)} aria-label={`Edit ${link.slug}`}>Edit</button>
         <button class="quiet-button" type="button" onClick={() => act(link.disabled ? "enable" : "disable", [link.id])} aria-label={`${link.disabled ? "Enable" : "Disable"} ${link.slug}`}>
           {link.disabled ? "Enable" : "Disable"}
         </button>
         <button class="quiet-button danger" type="button" onClick={() => act("delete", [link.id])} aria-label={`Delete ${link.slug}`}>Delete</button>
       </div>
+      {stats && <div class="row-stats"><Stats load={(days) => call(`/api/admin/links/${link.id}/stats?days=${days}`)} /></div>}
     </li>
   );
 }
@@ -362,7 +368,7 @@ function Panel({ username, onLogout }) {
         <div class="who">
           <nav class="views" aria-label="Panel">
             {Object.entries(views).map(([name, title]) => (
-              <a key={name} class="quiet-button" href={`#${name}`} aria-current={view === name ? "page" : undefined}>
+              <a key={name} href={`#${name}`} aria-current={view === name ? "page" : undefined}>
                 {title}{name === "reports" && total > 0 && ` (${total})`}
               </a>
             ))}

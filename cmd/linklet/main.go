@@ -12,12 +12,14 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
 	"github.com/BurntSushi/toml"
 
 	"linklet/internal/blocklist"
+	"linklet/internal/clicks"
 	"linklet/internal/server"
 	"linklet/internal/store"
 	"linklet/internal/web"
@@ -83,11 +85,12 @@ func run(cfg config) error {
 	if err != nil {
 		return err
 	}
+	counter := clicks.New(st)
 	dist, err := fs.Sub(web.Dist, "dist")
 	if err != nil {
 		return err
 	}
-	handler, err := server.New(st, lists, dist, cfg.BaseURL, cfg.Proxies)
+	handler, err := server.New(st, lists, counter, dist, cfg.BaseURL, cfg.Proxies)
 	if err != nil {
 		return err
 	}
@@ -97,14 +100,15 @@ func run(cfg config) error {
 	}
 	srv := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 20 * time.Second,
 		WriteTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
-	updates := make(chan struct{})
-	go func() {
-		lists.Run(ctx)
-		close(updates)
-	}()
-	defer func() {
+	var jobs sync.WaitGroup
+	jobs.Go(func() { lists.Run(ctx) })
+	jobs.Go(func() { counter.Run(ctx) })
+	defer func() { // before the database closes
 		stop()
-		<-updates // before the database closes
+		jobs.Wait()
+		if err := counter.Flush(context.Background()); err != nil {
+			log.Printf("save clicks: %v", err)
+		}
 	}()
 	done := make(chan error, 1)
 	go func() { done <- srv.Serve(ln) }()

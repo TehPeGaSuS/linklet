@@ -1,6 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { forget, updateMine } from "./mylinks.jsx";
 import { useQR } from "./qrbutton.jsx";
+import Stats from "./stats.jsx";
 import { api, copyText } from "./util.js";
 
 const time = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
@@ -126,6 +127,12 @@ export default function Manage() {
         <p class="missing">{problem}</p>
       ) : (
         link && <Own key={token} link={link} token={token} onChange={setLink} onDeleted={() => setDeleted(true)} />
+      )}
+      {link && !deleted && (
+        <section class="panel own-stats">
+          <Stats key={token} load={(days) => api("/api/manage/stats", { token, days })} />
+          <p class="soft">Only people with this manage link and the people who run this site can see these numbers.</p>
+        </section>
       )}
       {(deleted || problem) && <a class="main-button" href="/">Make a short link</a>}
     </main>

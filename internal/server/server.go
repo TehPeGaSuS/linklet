@@ -16,12 +16,14 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"linklet/internal/blocklist"
+	"linklet/internal/clicks"
 	"linklet/internal/links"
 	"linklet/internal/store"
 )
@@ -45,14 +47,15 @@ type Server struct {
 	creations *limiter
 	reports   *limiter
 	lists     *blocklist.Manager
+	clicks    *clicks.Counter
 	settings  atomic.Pointer[settings]
 	saving    sync.Mutex    // held while the settings change
 	hashing   chan struct{} // limits how many passwords are checked at once
 }
 
 // New returns the handler for the whole site. dist is the built front end.
-func New(st *store.Store, lists *blocklist.Manager, dist fs.FS, baseURL string, trustedProxies []string) (http.Handler, error) {
-	s := &Server{store: st, lists: lists, dist: dist, baseURL: strings.TrimRight(baseURL, "/"),
+func New(st *store.Store, lists *blocklist.Manager, counter *clicks.Counter, dist fs.FS, baseURL string, trustedProxies []string) (http.Handler, error) {
+	s := &Server{store: st, lists: lists, clicks: counter, dist: dist, baseURL: strings.TrimRight(baseURL, "/"),
 		logins: newThrottle(), captcha: newCaptcha(), creations: newLimiter(linksPerHour, linksPerDay),
 		reports: newLimiter(reportsPerHour, reportsPerDay), hashing: make(chan struct{}, 2)}
 	for _, p := range trustedProxies {
@@ -101,6 +104,7 @@ func New(st *store.Store, lists *blocklist.Manager, dist fs.FS, baseURL string, 
 	})
 	mux.HandleFunc("POST /api/manage", s.own(s.showOwn))
 	mux.HandleFunc("POST /api/manage/destination", s.own(s.changeOwn))
+	mux.HandleFunc("POST /api/manage/stats", s.ownStats)
 	mux.HandleFunc("POST /api/manage/delete", s.own(s.deleteOwn))
 	files := http.FileServerFS(dist)
 	mux.HandleFunc("GET /assets/{file}", func(w http.ResponseWriter, r *http.Request) {
@@ -142,7 +146,9 @@ func (s *Server) notFound(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) follow(w http.ResponseWriter, r *http.Request) {
-	dest, warn, err := s.store.Destination(r.Context(), r.PathValue("slug"), s.settings.Load().WarnAfter)
+	// A plus at the end shows where the link goes. Slugs never contain one.
+	slug, look := strings.CutSuffix(r.PathValue("slug"), "+")
+	to, err := s.store.Destination(r.Context(), slug, s.settings.Load().WarnAfter)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		s.notFound(w, r)
@@ -158,14 +164,23 @@ func (s *Server) follow(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Something went wrong here. Try again in a moment.", http.StatusInternalServerError)
 		return
 	}
-	if warn {
+	if look {
 		w.Header().Set("X-Robots-Tag", "noindex")
-		s.page(w, http.StatusOK, "warning", "to", dest)
+		s.page(w, http.StatusOK, "preview", "to", to.URL, "short", s.base(r)+"/"+slug,
+			"made", strconv.FormatInt(to.CreatedAt, 10), "warn", strconv.FormatBool(to.Warn))
+		return
+	}
+	if v, ok := clicks.Read(r, s.host, hostname(r.Host)); ok {
+		s.clicks.Add(to.ID, v)
+	}
+	if to.Warn {
+		w.Header().Set("X-Robots-Tag", "noindex")
+		s.page(w, http.StatusOK, "warning", "to", to.URL)
 		return
 	}
 	// 302 and no-store: every click reaches us, and edits work at once.
 	w.Header().Set("Cache-Control", "no-store")
-	http.Redirect(w, r, dest, http.StatusFound)
+	http.Redirect(w, r, to.URL, http.StatusFound)
 }
 
 // read decodes a JSON request into v. On failure it answers and returns false.

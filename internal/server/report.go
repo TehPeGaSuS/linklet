@@ -68,7 +68,7 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) {
 		}
 		return true
 	}
-	if _, _, err := s.store.Destination(r.Context(), slug, s.settings.Load().WarnAfter); gone(err) {
+	if _, err := s.store.Destination(r.Context(), slug, s.settings.Load().WarnAfter); gone(err) {
 		return
 	}
 	if !s.captcha.accept(in.Captcha) {

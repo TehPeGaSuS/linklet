@@ -10,6 +10,7 @@ import (
 	"database/sql"
 
 	"linklet/internal/blocklist"
+	"linklet/internal/clicks"
 	"linklet/internal/store"
 	"testing/fstest"
 )
@@ -22,7 +23,7 @@ func TestManage(t *testing.T) {
 	}
 	defer st.Close()
 	lists, _ := blocklist.New(t.Context(), st, blocklist.Sources)
-	h, err := New(st, lists, fstest.MapFS{"index.html": {Data: []byte("<html lang=en>")}}, "", nil)
+	h, err := New(st, lists, clicks.New(st), fstest.MapFS{"index.html": {Data: []byte("<html lang=en>")}}, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

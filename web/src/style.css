@@ -104,8 +104,11 @@ h1 span { display: block; }
 }
 .main-button:hover, .main-button:active { background: var(--pink-press); }
 .main-button:disabled { cursor: wait; opacity: 0.7; }
-.quiet-button { min-height: 2.75rem; padding: 0; border: 0; background: none; font-weight: 600; text-decoration: underline; text-underline-offset: 0.25em; cursor: pointer; }
-.quiet-button:hover { text-decoration-thickness: 2px; }
+.quiet-button { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0 1rem; border: 2px solid var(--line); border-radius: 0.6rem; background: none; color: inherit; font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.quiet-button:hover { border-color: currentColor; background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.quiet-button:disabled { cursor: default; opacity: 0.6; }
+.small, .mine-actions .quiet-button { min-height: 2.25rem; padding: 0 0.75rem; }
+.text-link { color: inherit; font-weight: 600; text-underline-offset: 0.25em; }
 
 .short {
   display: block;
@@ -122,10 +125,11 @@ h1 span { display: block; }
 }
 /* Without the animation, whose first frame is narrow. */
 .short.measuring { overflow: hidden; white-space: nowrap; animation: none; }
+.short.still { animation: none; }
 @keyframes spring { from { font-stretch: 50%; } }
 .goes-to { display: flex; gap: 0.5ch; margin: 1.25rem 0 0; color: var(--soft); white-space: nowrap; }
 .long { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-stretch: 85%; font-weight: 500; }
-.result-controls { align-items: center; }
+.result-controls { align-items: center; gap: 0.75rem; }
 .copied { font-weight: 600; }
 
 .note { margin: 1.25rem 0 0; font-weight: 600; }
@@ -153,7 +157,6 @@ textarea.box { display: block; resize: vertical; }
 .warned-to { max-height: 9rem; margin: 0.25rem 0 0; overflow: auto; font-size: 1.25rem; font-weight: 650; overflow-wrap: anywhere; }
 
 footer { margin-top: 3rem; }
-a.quiet-button { display: inline-flex; align-items: center; color: inherit; }
 noscript { display: block; max-width: 40rem; margin: 4rem auto; padding: 0 1rem; }
 
 /* The script measures the box here, which a moving width would upset. */
@@ -169,14 +172,15 @@ noscript { display: block; max-width: 40rem; margin: 4rem auto; padding: 0 1rem;
 }
 
 .paused { margin: 0; font-size: 1.25rem; font-weight: 600; white-space: pre-line; overflow-wrap: anywhere; }
-.danger { color: var(--error); }
+.quiet-button.danger { border-color: color-mix(in srgb, var(--error) 60%, transparent); color: var(--error); }
+.quiet-button.danger:hover { border-color: var(--error); }
 .soft { margin: 0; color: var(--soft); }
 
 .qr { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; margin-top: 1.25rem; }
 .qr svg { width: 11rem; border-radius: 0.6rem; }
-.qr div { display: grid; justify-items: start; }
+.qr div { display: grid; gap: 0.6rem; }
 
-.keep { display: flex; flex-wrap: wrap; align-items: center; column-gap: 1.25rem; margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid color-mix(in srgb, var(--line) 45%, transparent); }
+.keep { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid color-mix(in srgb, var(--line) 45%, transparent); }
 .keep p { flex: 0 0 100%; margin: 0; color: var(--soft); }
 
 .mine { margin-top: 3rem; }
@@ -187,13 +191,18 @@ noscript { display: block; max-width: 40rem; margin: 4rem auto; padding: 0 1rem;
 .mine li > div { flex: 1 1 16rem; min-width: 0; }
 .mine li a.stretchy { color: inherit; font-size: 1.1rem; font-weight: 700; font-stretch: 105%; text-decoration-color: var(--pink-press); text-underline-offset: 0.2em; overflow-wrap: anywhere; }
 .mine li p { margin: 0; overflow: hidden; color: var(--soft); text-overflow: ellipsis; white-space: nowrap; }
-.mine-actions { display: flex; column-gap: 1.1rem; }
+.mine-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 
 .own { max-width: none; }
 .own p { margin: 0; }
 .own-link { color: inherit; font-size: clamp(1.4rem, 4vw, 2.25rem); font-weight: 800; font-stretch: 110%; line-height: 1.2; text-decoration-color: var(--pink); text-decoration-thickness: 0.09em; text-underline-offset: 0.16em; overflow-wrap: anywhere; }
-.own-actions { display: flex; flex-wrap: wrap; align-items: center; column-gap: 1.25rem; margin-top: 0.4rem; }
+.own-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-top: 0.75rem; }
 .own form > label { display: block; margin-bottom: 0.4rem; color: var(--soft); }
 .own-edit { display: flex; flex-wrap: wrap; gap: 0.75rem; }
 .own-edit .box { flex: 1 1 16rem; width: auto; min-width: 0; }
 .own p.own-to { margin-bottom: 0.75rem; font-weight: 650; overflow-wrap: anywhere; }
+.own-stats { margin-top: 1.25rem; }
+.own-stats > .soft { margin-top: 1.25rem; }
+.confirm { display: flex; flex-basis: 100%; flex-wrap: wrap; gap: 0.5rem; padding: 0.5rem 0; }
+.mine li .confirm p { flex-basis: 100%; white-space: normal; }
+.mine li .confirm .error { color: var(--error); }

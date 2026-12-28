@@ -38,7 +38,7 @@ func (s *Server) own(next func(http.ResponseWriter, *http.Request, []byte, store
 		hash := hashToken(in.Token)
 		l, err := s.store.Managed(r.Context(), hash)
 		if errors.Is(err, store.ErrNotFound) {
-			fail(w, http.StatusNotFound, "", "This manage link doesn't work. The short link was deleted, or a part of the address is missing.")
+			badManageLink(w)
 			return
 		}
 		if err != nil {
@@ -47,6 +47,10 @@ func (s *Server) own(next func(http.ResponseWriter, *http.Request, []byte, store
 		}
 		next(w, r, hash, l, in.URL)
 	}
+}
+
+func badManageLink(w http.ResponseWriter) {
+	fail(w, http.StatusNotFound, "", "This manage link doesn't work. The short link was deleted, or a part of the address is missing.")
 }
 
 func (s *Server) showOwn(w http.ResponseWriter, r *http.Request, _ []byte, l store.Link, _ string) {

@@ -10,6 +10,7 @@ import (
 	"testing/fstest"
 
 	"linklet/internal/blocklist"
+	"linklet/internal/clicks"
 	"linklet/internal/store"
 )
 
@@ -24,7 +25,7 @@ func newSite(t *testing.T, base string, proxies ...string) (http.Handler, *store
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := New(st, lists, fstest.MapFS{
+	h, err := New(st, lists, clicks.New(st), fstest.MapFS{
 		"index.html":    {Data: []byte("<html lang=en>")},
 		"assets/app.js": {Data: []byte("1")},
 		"favicon.svg":   {Data: []byte("<svg/>")},
@@ -103,7 +104,7 @@ func TestBaseURL(t *testing.T) {
 	st, _ := store.Open(filepath.Join(t.TempDir(), "t.db"))
 	defer st.Close()
 	for _, bad := range []string{"lnk.example", "ftp://lnk.example", "https://lnk.example/sub"} {
-		if _, err := New(st, nil, fstest.MapFS{"index.html": {}}, bad, nil); err == nil {
+		if _, err := New(st, nil, clicks.New(st), fstest.MapFS{"index.html": {}}, bad, nil); err == nil {
 			t.Errorf("base_url %q accepted", bad)
 		}
 	}
