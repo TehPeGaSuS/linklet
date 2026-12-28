@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -48,6 +49,22 @@ func loadConfig(path string, required bool) (config, error) {
 	return c, nil
 }
 
+// setTimeZone makes the program use the zone in TZ. Go does that by itself, but
+// a library asks for the time while the program starts, before the built-in
+// zones are there, and then it stays on UTC in the container.
+func setTimeZone(tz string) error {
+	tz = strings.TrimPrefix(tz, ":")
+	if tz == "" || strings.HasPrefix(tz, "/") {
+		return nil
+	}
+	zone, err := time.LoadLocation(tz)
+	if err != nil {
+		return fmt.Errorf("TZ is %q, which is not a time zone. Use a name like Europe/Paris", tz)
+	}
+	time.Local = zone
+	return nil
+}
+
 func main() {
 	path := flag.String("config", "config.toml", "configuration file")
 	flag.Usage = func() {
@@ -56,6 +73,9 @@ func main() {
 			"  linklet [-config file] admin <username>  create an admin, or set a new password\n")
 	}
 	flag.Parse()
+	if err := setTimeZone(os.Getenv("TZ")); err != nil {
+		log.Fatal(err)
+	}
 	required := false
 	flag.Visit(func(f *flag.Flag) { required = required || f.Name == "config" })
 	cfg, err := loadConfig(*path, required)
