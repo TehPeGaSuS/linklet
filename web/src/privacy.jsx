@@ -1,7 +1,8 @@
 import { span } from "./util.js";
 
 export default function Privacy() {
-  const expire = Number(document.documentElement.dataset.expire);
+  const { expire: days, cloudflare } = document.documentElement.dataset;
+  const expire = Number(days);
   return (
     <main>
       <h1 class="page-title stretchy">Privacy</h1>
@@ -19,6 +20,7 @@ export default function Privacy() {
         <h2>In your browser</h2>
         <p>Your list of links and your choice of theme are saved in your browser, and never sent here on their own. Clear the data of this site in your browser to remove them. Visitors get no cookies. Only the people who run this site get one, when they log in.</p>
         <h2>Around it</h2>
+        {cloudflare === "true" && <p>Your visit reaches this site through Cloudflare, a company that carries traffic for many sites. It can see your address and which pages and short links you open here.</p>}
         <p>The web server that passes your visit on to Linklet may keep its own log. Ask the people who run this site about that.</p>
       </div>
     </main>

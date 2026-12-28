@@ -77,7 +77,8 @@ your own bots are made in the panel, under API keys.
 
 ## Privacy
 
-`/privacy` tells visitors what Linklet keeps. It doesn't know what your web
+`/privacy` tells visitors what Linklet keeps. If your site is behind Cloudflare,
+tick that in the settings, so that the page says so. It doesn't know what your web
 server writes to its own log, so check that yourself.
 
 ## Blocklists

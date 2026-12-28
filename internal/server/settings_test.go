@@ -120,3 +120,23 @@ func TestSettings(t *testing.T) {
 	_, now = c.do("GET", "/api/admin/settings", nil)
 	expect("after a restart", fmt.Sprint(now["warn_after"], now["links_per_hour"], now["links_per_day"], now["reserved"]), "2 3 60 [early shop walter]")
 }
+
+func TestPrivacyPage(t *testing.T) {
+	c, _ := adminSite(t, "")
+	mentions := func() bool {
+		code, out := c.do("GET", "/privacy", nil)
+		body := out["body"].(string)
+		if code != 200 || !strings.Contains(body, `data-page="privacy"`) {
+			t.Fatal(code, body)
+		}
+		return strings.Contains(body, `data-cloudflare="true"`)
+	}
+	if mentions() {
+		t.Error("mentions Cloudflare without being told")
+	}
+	c.login(pw)
+	c.do("POST", "/api/admin/settings", map[string]any{"cloudflare": true})
+	if !mentions() {
+		t.Error("does not mention Cloudflare")
+	}
+}

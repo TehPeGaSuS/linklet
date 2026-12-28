@@ -106,7 +106,8 @@ func New(st *store.Store, lists *blocklist.Manager, counter *clicks.Counter, dis
 	mux.HandleFunc("GET /report", func(w http.ResponseWriter, r *http.Request) { s.page(w, http.StatusOK, "report") })
 	mux.HandleFunc("POST /api/reports", s.report)
 	mux.HandleFunc("GET /privacy", func(w http.ResponseWriter, r *http.Request) {
-		s.page(w, http.StatusOK, "privacy", "expire", strconv.Itoa(s.settings.Load().ExpireDays))
+		set := s.settings.Load()
+		s.page(w, http.StatusOK, "privacy", "expire", strconv.Itoa(set.ExpireDays), "cloudflare", strconv.FormatBool(set.Cloudflare))
 	})
 	mux.HandleFunc("GET /manage", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Robots-Tag", "noindex")

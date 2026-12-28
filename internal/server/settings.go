@@ -27,7 +27,8 @@ type settings struct {
 	ExpireDays     int      `json:"expire_days"` // days without a click, 0 for never
 	APIPerDay      int      `json:"api_per_day"` // links without a key, 0 for none
 	APITotal       int      `json:"api_total_per_day"`
-	Reserved       []string `json:"reserved"` // lower case, sorted
+	Cloudflare     bool     `json:"cloudflare"` // the privacy page mentions it
+	Reserved       []string `json:"reserved"`   // lower case, sorted
 }
 
 const (

@@ -56,6 +56,7 @@ export default function Settings({ call, say, onChange }) {
         warn_after: amount("warn_after"),
         expire_days: amount("expire_days"),
         api_per_day: amount("api_per_day"),
+        cloudflare: form.cloudflare.checked,
         api_total_per_day: amount("api_total_per_day"),
         reserved: form.reserved.value.split(/[\s,]+/),
       });
@@ -124,6 +125,14 @@ export default function Settings({ call, say, onChange }) {
           <textarea id="reserved" class="box" name="reserved" rows="5" autocapitalize="off" spellcheck={false} defaultValue={saved.reserved.join("\n")} aria-describedby="reserved-error" />
           <p id="reserved-error" class="error" role="alert">{problem("reserved")}</p>
         </div>
+      </section>
+      <section class="panel wide">
+        <h2 class="stretchy">Privacy page</h2>
+        <label class="switch">
+          <input type="checkbox" name="cloudflare" defaultChecked={saved.cloudflare} />
+          <strong>This site is behind Cloudflare</strong>
+        </label>
+        <p>Adds a sentence to the <a class="text-link" href="/privacy" target="_blank">privacy page</a> that says Cloudflare can see visits. Tick it if you use their proxy or a tunnel.</p>
       </section>
       <div class="wide save">
         <button class="main-button" type="submit" disabled={busy}>{busy ? "Saving" : "Save settings"}</button>
