@@ -1,0 +1,13 @@
+# Settings for the container. Copy this to data/config.toml.
+
+# Your public address, like "https://example.com".
+base_url = ""
+
+# Inside the container. compose.yaml decides who can connect.
+listen = "0.0.0.0:8090"
+
+database = "/data/linklet.db"
+
+# Where connections from this server come from, see networks in compose.yaml.
+# Linklet believes the visitor addresses that come from here.
+trusted_proxies = ["172.31.90.1"]

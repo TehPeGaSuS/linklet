@@ -105,6 +105,9 @@ func New(st *store.Store, lists *blocklist.Manager, counter *clicks.Counter, dis
 	mux.HandleFunc("GET /api/captcha", s.getCaptcha)
 	mux.HandleFunc("GET /report", func(w http.ResponseWriter, r *http.Request) { s.page(w, http.StatusOK, "report") })
 	mux.HandleFunc("POST /api/reports", s.report)
+	mux.HandleFunc("GET /privacy", func(w http.ResponseWriter, r *http.Request) {
+		s.page(w, http.StatusOK, "privacy", "expire", strconv.Itoa(s.settings.Load().ExpireDays))
+	})
 	mux.HandleFunc("GET /manage", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Robots-Tag", "noindex")
 		s.page(w, http.StatusOK, "manage")

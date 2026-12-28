@@ -48,6 +48,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 
 header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.top { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.6rem; }
 .wordmark { font-size: 1.5rem; font-weight: 800; font-stretch: 125%; color: inherit; text-decoration: none; }
 
 h1 { margin: clamp(2.5rem, 10vh, 6.5rem) 0 2rem; font-size: clamp(1.75rem, 7.4vw, 5.25rem); line-height: 1; font-weight: 800; }
@@ -161,7 +162,7 @@ textarea.box { display: block; resize: vertical; }
 .warned-label { margin: 0; color: var(--soft); }
 .warned-to { max-height: 9rem; margin: 0.25rem 0 0; overflow: auto; font-size: 1.25rem; font-weight: 650; overflow-wrap: anywhere; }
 
-footer { display: flex; gap: 1.5rem; margin-top: 3rem; }
+footer { display: flex; flex-wrap: wrap; gap: 1.5rem; margin-top: 3rem; }
 noscript { display: block; max-width: 40rem; margin: 4rem auto; padding: 0 1rem; }
 
 /* The script measures the box here, which a moving width would upset. */
@@ -214,3 +215,12 @@ noscript { display: block; max-width: 40rem; margin: 4rem auto; padding: 0 1rem;
 html { scrollbar-gutter: stable; } /* pages with and without a scrollbar line up */
 .expired { display: grid; justify-items: start; gap: 0.75rem; margin: 0.75rem 0 1rem; }
 .expired p { margin: 0; font-weight: 600; }
+.prose p { max-width: 42rem; margin: 0; }
+.prose p + p { margin-top: 0.6rem; }
+.prose h2 { margin: 1.5rem 0 0.3rem; font-size: 1.25rem; line-height: 1.2; }
+@media (max-width: 30rem) {
+  header { gap: 0.5rem; }
+  .wordmark { font-size: 1.25rem; }
+  .top { gap: 0.35rem; }
+  .top .quiet-button { padding: 0 0.5rem; font-size: 0.9375rem; }
+}

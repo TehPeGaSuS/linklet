@@ -1,0 +1,9 @@
+# Only what the build needs, so that no database or settings end up in it.
+*
+!cmd
+!internal
+internal/web/dist/*
+!go.mod
+!go.sum
+!web
+web/node_modules

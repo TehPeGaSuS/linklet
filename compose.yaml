@@ -1,0 +1,30 @@
+services:
+  linklet:
+    build: .
+    image: linklet
+    container_name: linklet
+    restart: unless-stopped
+    # Must be able to write to the data folder. Usually the numbers that "id -u"
+    # and "id -g" show. With rootless Docker, use "0:0", which is you there.
+    user: "1000:1000"
+    # 127.0.0.1: only this server can connect, not the internet.
+    ports:
+      - "127.0.0.1:8090:8090"
+    environment:
+      TZ: Europe/Paris
+    volumes:
+      - ./data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+# A fixed network, because trusted_proxies in config.toml has its first address.
+# If Docker says it overlaps with another one, change it in both places.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.31.90.0/28
+          gateway: 172.31.90.1

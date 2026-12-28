@@ -15,6 +15,7 @@ import (
 	"sync"
 	"syscall"
 	"time"
+	_ "time/tzdata" // for TZ in the container, which has no such files
 
 	"github.com/BurntSushi/toml"
 

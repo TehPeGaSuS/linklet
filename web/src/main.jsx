@@ -8,6 +8,7 @@ import Manage from "./manage.jsx";
 import { MyLinks, remember } from "./mylinks.jsx";
 import { useQR } from "./qrbutton.jsx";
 import Preview from "./preview.jsx";
+import Privacy from "./privacy.jsx";
 import Report from "./report.jsx";
 import { RobotCheck } from "./robot.jsx";
 import { copyText, widthFor, endTime, span } from "./util.js";
@@ -306,12 +307,13 @@ function Warning() {
 
 function Footer() {
   const page = document.documentElement.dataset.page;
-  if (["admin", "report", "preview"].includes(page)) return null;
+  if (["admin", "report", "preview", "privacy"].includes(page)) return null;
   const link = page === "warning" ? `?link=${encodeURIComponent(location.pathname.slice(1))}` : "";
   return (
     <footer>
       <a class="text-link" href={`/report${link}`}>Report a short link</a>
       {page === "home" && <a class="text-link" href="/api">API</a>}
+      {page === "home" && <a class="text-link" href="/privacy">Privacy</a>}
     </footer>
   );
 }
@@ -331,6 +333,8 @@ function Page() {
       return <Report />;
     case "manage":
       return <Manage />;
+    case "privacy":
+      return <Privacy />;
     case "preview":
       return <Preview />;
     case "warning":
@@ -365,15 +369,28 @@ function decodeSafely(text) {
   }
 }
 
+// Whether somebody has logged in to the panel with this browser. It only
+// decides whether to show the button, the panel itself asks for the login.
+function isAdmin() {
+  try {
+    return localStorage.getItem("admin") === "yes" && document.documentElement.dataset.page !== "admin";
+  } catch {
+    return false;
+  }
+}
+
 function App() {
   const [theme, toggle] = useTheme();
   return (
     <>
       <header>
         <a class="wordmark stretchy" href="/">Linklet</a>
-        <button class="quiet-button small" type="button" onClick={toggle}>
-          {theme === "dark" ? "Light theme" : "Dark theme"}
-        </button>
+        <nav class="top">
+          {isAdmin() && <a class="quiet-button small" href="/admin">Admin panel</a>}
+          <button class="quiet-button small" type="button" onClick={toggle}>
+            {theme === "dark" ? "Light theme" : "Dark theme"}
+          </button>
+        </nav>
       </header>
       <Page />
       <Footer />
