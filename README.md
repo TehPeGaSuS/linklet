@@ -3,7 +3,7 @@
 A small link shortener that needs no account. One Go binary with the web page
 built in, and a SQLite file.
 
-**Early work:** there is no captcha or rate limit for new links yet, so don't put
+**Early work:** there are no blocklists and no way to report links yet, so don't put
 it on the internet. It listens on localhost by default.
 
 ## Build and run

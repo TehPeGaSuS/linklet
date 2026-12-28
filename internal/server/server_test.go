@@ -30,7 +30,34 @@ func newSite(t *testing.T, base string) (http.Handler, *store.Store) {
 	return h, st
 }
 
+func init() { baseWork = 500 }
+
+// solved adds a solved captcha to the body of a new link.
+func solved(h http.Handler, path, body string) string {
+	var in map[string]any
+	if path != "/api/links" || json.Unmarshal([]byte(body), &in) != nil || in == nil {
+		return body
+	}
+	in["captcha"] = solve(h, "192.0.2.1:1")
+	b, _ := json.Marshal(in)
+	return string(b)
+}
+
+func solve(h http.Handler, from string) map[string]any {
+	r := httptest.NewRequest("GET", "/api/captcha", nil)
+	r.RemoteAddr = from
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	var c challenge
+	json.Unmarshal(w.Body.Bytes(), &c)
+	n := int64(0)
+	for ; n < c.Max && captchaHash(c.Salt, n) != c.Hash; n++ {
+	}
+	return map[string]any{"salt": c.Salt, "number": n, "signature": c.Signature, "max": c.Max}
+}
+
 func do(h http.Handler, method, path, body string) *httptest.ResponseRecorder {
+	body = solved(h, path, body)
 	r := httptest.NewRequest(method, path, strings.NewReader(body))
 	r.Host = "short.test:8090"
 	r.Header.Set("Content-Type", "application/json")

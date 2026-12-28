@@ -90,7 +90,7 @@ func run(cfg config) error {
 		return err
 	}
 	if a, err := netip.ParseAddrPort(ln.Addr().String()); err == nil && !a.Addr().IsLoopback() {
-		log.Print("warning: reachable from other machines, and there is no captcha or rate limit yet")
+		log.Print("warning: reachable from other machines, and there are no blocklists or reports yet")
 	}
 	srv := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 20 * time.Second,
 		WriteTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}

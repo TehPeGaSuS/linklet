@@ -14,12 +14,17 @@ import (
 	"net/netip"
 	"net/url"
 	"strings"
+	"time"
 
 	"linklet/internal/links"
 	"linklet/internal/store"
 )
 
-const maxBody = 32 << 10
+const (
+	maxBody      = 32 << 10
+	linksPerHour = 20
+	linksPerDay  = 60
+)
 
 type Server struct {
 	store   *store.Store
@@ -29,13 +34,16 @@ type Server struct {
 	host    string // host name of baseURL
 	proxies []netip.Prefix
 	logins  *throttle
-	hashing chan struct{} // limits how many passwords are checked at once
+	captcha *captcha
+	// links made per visitor
+	creations *limiter
+	hashing   chan struct{} // limits how many passwords are checked at once
 }
 
 // New returns the handler for the whole site. dist is the built front end.
 func New(st *store.Store, dist fs.FS, baseURL string, trustedProxies []string) (http.Handler, error) {
 	s := &Server{store: st, dist: dist, baseURL: strings.TrimRight(baseURL, "/"),
-		logins: newThrottle(), hashing: make(chan struct{}, 2)}
+		logins: newThrottle(), captcha: newCaptcha(), creations: newLimiter(linksPerHour, linksPerDay), hashing: make(chan struct{}, 2)}
 	for _, p := range trustedProxies {
 		prefix, err := parsePrefix(p)
 		if err != nil {
@@ -64,6 +72,7 @@ func New(st *store.Store, dist fs.FS, baseURL string, trustedProxies []string) (
 	mux.HandleFunc("GET /{slug}", s.follow)
 	mux.HandleFunc("GET /", s.notFound)
 	mux.HandleFunc("POST /api/links", s.create)
+	mux.HandleFunc("GET /api/captcha", s.getCaptcha)
 	files := http.FileServerFS(dist)
 	mux.HandleFunc("GET /assets/{file}", func(w http.ResponseWriter, r *http.Request) {
 		if _, err := fs.Stat(dist, "assets/"+r.PathValue("file")); err != nil {
@@ -142,8 +151,12 @@ func read(w http.ResponseWriter, r *http.Request, v any) bool {
 
 func (s *Server) create(w http.ResponseWriter, r *http.Request) { s.createFor(w, r, 0) }
 
+// createFor makes a link. Admins are not limited, visitors (owner 0) are.
 func (s *Server) createFor(w http.ResponseWriter, r *http.Request, owner int64) {
-	var in struct{ URL, Slug string }
+	var in struct {
+		URL, Slug string
+		Captcha   solution
+	}
 	if !read(w, r, &in) {
 		return
 	}
@@ -152,16 +165,31 @@ func (s *Server) createFor(w http.ResponseWriter, r *http.Request, owner int64) 
 	if err == nil && slug != "" {
 		err = links.CheckSlug(slug)
 	}
-	if err == nil {
-		slug, err = s.save(r, slug, dest, owner)
-	}
 	var le *links.Error
+	if errors.As(err, &le) {
+		fail(w, http.StatusUnprocessableEntity, le.Field, le.Message)
+		return
+	}
+	undo := func() {}
+	if owner == 0 {
+		if !s.captcha.accept(in.Captcha) {
+			// The page knows this field and tries once more by itself.
+			fail(w, http.StatusForbidden, "captcha", "The check that you're not a bot didn't work. Try again.")
+			return
+		}
+		var wait time.Duration
+		if wait, undo = s.creations.take(s.visitor(r)); wait > 0 {
+			slowDown(w, "Your network made a lot of links.", wait)
+			return
+		}
+	}
+	slug, err = s.save(r, slug, dest, owner)
 	switch {
 	case err == links.ErrTaken:
+		undo()
 		fail(w, http.StatusConflict, "slug", links.ErrTaken.Error())
-	case errors.As(err, &le):
-		fail(w, http.StatusUnprocessableEntity, le.Field, le.Message)
 	case err != nil:
+		undo()
 		log.Printf("create link: %v", err)
 		fail(w, http.StatusInternalServerError, "", "The link could not be saved. Try again in a moment.")
 	default:

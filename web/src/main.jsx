@@ -3,7 +3,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import "@fontsource-variable/anybody/standard.css";
 import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
 import "./style.css";
-import { api, copyText, widthFor } from "./util.js";
+import { apiWithCaptcha, prepare } from "./captcha.js";
+import { copyText, widthFor } from "./util.js";
 
 const storedTheme = () => {
   try {
@@ -40,7 +41,7 @@ function Form({ onDone }) {
   const [url, setURL] = useState("");
   const [slug, setSlug] = useState("");
   const [problem, setProblem] = useState(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(""); // what the button says meanwhile
   const urlBox = useRef();
   const slugBox = useRef();
   const formBox = useRef();
@@ -63,13 +64,13 @@ function Form({ onDone }) {
   const submit = async (e) => {
     e.preventDefault();
     if (busy) return;
-    setBusy(true);
+    setBusy("Checking");
     setProblem(null);
     try {
-      onDone(await api("/api/links", { url, slug }));
+      onDone(await apiWithCaptcha("/api/links", { url, slug }, () => setBusy("Shortening")));
     } catch (err) {
       setProblem(err);
-      setBusy(false);
+      setBusy("");
       if (err.field === "slug") slugBox.current.focus();
       else urlBox.current.focus();
     }
@@ -98,6 +99,7 @@ function Form({ onDone }) {
           const value = e.target.value.replace(/[\r\n]+/g, "");
           e.target.value = value;
           setURL(value);
+          prepare().catch(() => {}); // shown when the form is sent
           setProblem(null);
         }}
         onKeyDown={(e) => {
@@ -131,8 +133,8 @@ function Form({ onDone }) {
           </div>
           <p id="slug-error" class="error" role="alert">{errorFor("slug")}</p>
         </div>
-        <button class="main-button" type="submit" disabled={busy}>
-          {busy ? "Shortening" : "Shorten"}
+        <button class="main-button" type="submit" disabled={!!busy}>
+          {busy || "Shorten"}
         </button>
       </div>
     </form>

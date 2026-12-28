@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -81,13 +80,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	}
 	from := s.visitor(r)
 	if wait := s.logins.try(from); wait > 0 {
-		seconds := int(math.Ceil(wait.Seconds()))
-		w.Header().Set("Retry-After", strconv.Itoa(seconds))
-		text := fmt.Sprintf("%d seconds", seconds)
-		if seconds > 90 {
-			text = fmt.Sprintf("%d minutes", (seconds+59)/60)
-		}
-		fail(w, http.StatusTooManyRequests, "", "Too many tries. Wait "+text+" and try again.")
+		slowDown(w, "Too many tries.", wait)
 		return
 	}
 	u, err := s.store.Admin(r.Context(), strings.TrimSpace(in.Username))

@@ -25,7 +25,7 @@ type client struct {
 
 func (c *client) do(method, path string, body any) (int, map[string]any) {
 	b, _ := json.Marshal(body)
-	r := httptest.NewRequest(method, path, strings.NewReader(string(b)))
+	r := httptest.NewRequest(method, path, strings.NewReader(solved(c.h, path, string(b))))
 	r.Host = "short.test"
 	r.Header.Set("Content-Type", "application/json")
 	for k, v := range c.header {
