@@ -132,25 +132,24 @@ function Row({ link, selected, onSelect, call, act, onEdit, say }) {
             {days.format(link.created_at * 1000)}
           </time>
         </p>
-        {editing ? (
-          <Edit link={link} call={call} onDone={(changes) => {
-            if (changes) onEdit(changes);
-            setEditing(false);
-          }} />
-        ) : (
-          <p class="dest" title={link.url}>{link.url}</p>
-        )}
+        <p class="dest" title={link.url}>{link.url}</p>
       </div>
       <div class="row-actions">
         {link.deletes_at > 0 && <button class="quiet-button" type="button" onClick={() => act("revive", [link.id])} aria-label={`Bring back ${link.slug}`}>Bring back</button>}
         <button class="quiet-button" type="button" onClick={copy} aria-label={`Copy ${link.slug}`}>Copy</button>
         <button class="quiet-button" type="button" aria-expanded={stats} onClick={() => setStats(!stats)} aria-label={`Stats of ${link.slug}`}>Stats</button>
-        <button class="quiet-button" type="button" onClick={() => setEditing(!editing)} aria-label={`Edit ${link.slug}`}>Edit</button>
+        <button class="quiet-button" type="button" aria-expanded={editing} onClick={() => setEditing(!editing)} aria-label={`Edit ${link.slug}`}>Edit</button>
         <button class="quiet-button" type="button" onClick={() => act(link.disabled ? "enable" : "disable", [link.id])} aria-label={`${link.disabled ? "Enable" : "Disable"} ${link.slug}`}>
           {link.disabled ? "Enable" : "Disable"}
         </button>
         <button class="quiet-button danger" type="button" onClick={() => act("delete", [link.id])} aria-label={`Delete ${link.slug}`}>Delete</button>
       </div>
+      {editing && (
+        <Edit link={link} call={call} onDone={(changes) => {
+          if (changes) onEdit(changes);
+          setEditing(false);
+        }} />
+      )}
       {stats && <div class="row-stats"><Stats load={(days) => call(`/api/admin/links/${link.id}/stats?days=${days}`)} /></div>}
     </li>
   );
