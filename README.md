@@ -31,10 +31,13 @@ except through your web server.
 
 2. In `data/config.toml`, set `base_url` to your address, like
    `"https://example.com"`.
-3. The container runs as user 1000. If `id -u` says something else, change
-   `user` in `compose.yaml`. With rootless Docker, use `"0:0"`, which is your own
-   user there. Set your time zone too, it decides when a day starts in the
-   click numbers.
+3. The container runs as user 1000, so give it the folder:
+
+       sudo chown -R 1000:1000 data
+
+   With rootless Docker, set `user: "0:0"` in `compose.yaml` instead, which is
+   your own user there. Set your time zone in `compose.yaml` too, it decides when
+   a day starts in the click numbers.
 4. Start it, then create your admin:
 
        docker compose up -d

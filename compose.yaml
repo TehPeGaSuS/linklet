@@ -3,8 +3,8 @@ services:
     image: ghcr.io/tehpegasus/linklet:latest
     container_name: linklet
     restart: unless-stopped
-    # Must be able to write to the data folder. Usually the numbers that "id -u"
-    # and "id -g" show. With rootless Docker, use "0:0", which is you there.
+    # The owner of the data folder: sudo chown -R 1000:1000 data
+    # With rootless Docker, use "0:0" instead, which is you there.
     user: "1000:1000"
     # 127.0.0.1: only this server can connect, not the internet.
     ports:

@@ -135,7 +135,7 @@ func Open(path string) (*Store, error) {
 	}
 	if err := migrate(db); err != nil {
 		db.Close()
-		return nil, fmt.Errorf("open database %s: %w", path, err)
+		return nil, explain(path, err)
 	}
 	return &Store{db}, nil
 }
