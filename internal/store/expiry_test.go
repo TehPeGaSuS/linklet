@@ -17,7 +17,7 @@ func TestExpire(t *testing.T) {
 	const day, year = 24 * time.Hour, 365 * 24 * time.Hour
 	start := time.Now()
 	for _, slug := range []string{"idle", "clicked", "bots", "forever", "revived"} { // IDs 1 to 5
-		if err := s.Create(ctx, slug, "https://example.com", 0, []byte(slug)); err != nil {
+		if err := s.Create(ctx, NewLink{Slug: slug, URL: "https://example.com", Manage: []byte(slug)}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -70,11 +70,30 @@ func TestExpire(t *testing.T) {
 	if left != 0 {
 		t.Errorf("%d leftovers of deleted links", left)
 	}
-	if err := s.Create(ctx, "idle", "https://example.com", 0, nil); !errors.Is(err, ErrExists) {
+	if err := s.Create(ctx, NewLink{Slug: "idle", URL: "https://example.com"}); !errors.Is(err, ErrExists) {
 		t.Errorf("the slug can be used again: %v", err)
 	}
 	s.Revive(ctx, []int64{1})
 	state("idle", ErrDeleted)
+	// Links with a fixed end stop on time, clicks or not.
+	soon := time.Now().Add(time.Hour)
+	s.Create(ctx, NewLink{Slug: "week", URL: "https://example.com", ExpiresAt: soon.Unix()})
+	s.Create(ctx, NewLink{Slug: "past", URL: "https://example.com", ExpiresAt: start.Unix() - 1})
+	if to, err := s.Destination(ctx, "past", 3); !errors.Is(err, ErrExpired) || !to.Chosen || to.ExpiredAt != start.Unix()-1 {
+		t.Error("not stopped on time:", to, err)
+	}
+	state("week", nil)
+	run(time.Now(), 0, 1, 0) // also if links don't need clicks
+	run(time.Now(), 0, 0, 0)
+	s.AddClicks(ctx, map[Click]int{{Link: 7, Kind: Clicks, Day: "2026-12-28"}: 1}) // was on its way
+	state("past", ErrExpired)
+	run(time.Now(), 0, 1, 0)
+	s.Revive(ctx, []int64{7})
+	state("past", nil)
+	run(soon.Add(time.Minute), 0, 1, 0)
+	run(soon.Add(89*day), 0, 0, 0)
+	run(soon.Add(90*day), 0, 0, 1)
+	state("week", ErrDeleted)
 	s.SetPermanent(ctx, []int64{4}, false)
 	run(time.Now(), year, 0, 0) // starts from zero, not at once
 	state("forever", nil)

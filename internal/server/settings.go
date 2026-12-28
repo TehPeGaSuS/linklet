@@ -25,7 +25,9 @@ type settings struct {
 	ReportsPerDay  int      `json:"reports_per_day"`
 	WarnAfter      int      `json:"warn_after"`
 	ExpireDays     int      `json:"expire_days"` // days without a click, 0 for never
-	Reserved       []string `json:"reserved"`    // lower case, sorted
+	APIPerDay      int      `json:"api_per_day"` // links without a key, 0 for none
+	APITotal       int      `json:"api_total_per_day"`
+	Reserved       []string `json:"reserved"` // lower case, sorted
 }
 
 const (
@@ -39,7 +41,7 @@ const (
 
 func defaultSettings() settings {
 	return settings{LinksPerHour: linksPerHour, LinksPerDay: linksPerDay,
-		ReportsPerHour: reportsPerHour, ReportsPerDay: reportsPerDay, WarnAfter: 3, ExpireDays: 365, Reserved: []string{}}
+		ReportsPerHour: reportsPerHour, ReportsPerDay: reportsPerDay, WarnAfter: 3, ExpireDays: 365, APIPerDay: apiPerDay, APITotal: apiTotal, Reserved: []string{}}
 }
 
 func (s *Server) loadSettings(ctx context.Context) error {
@@ -61,6 +63,8 @@ func (s *Server) apply(set settings) {
 	s.settings.Store(&set)
 	s.creations.set(set.LinksPerHour, set.LinksPerDay)
 	s.reports.set(set.ReportsPerHour, set.ReportsPerDay)
+	s.apiUses.set(set.APIPerDay, set.APIPerDay)
+	s.apiTotal.set(set.APITotal, set.APITotal)
 }
 
 // clean tidies the settings up and checks them.
@@ -88,6 +92,15 @@ func (set *settings) clean() error {
 	}
 	if set.WarnAfter < 1 || set.WarnAfter > maxWarnAfter {
 		return bad("warn_after", fmt.Sprintf("Use a number from 1 to %d.", maxWarnAfter))
+	}
+	if set.APIPerDay < 0 || set.APIPerDay > maxLimit {
+		return bad("api_per_day", fmt.Sprintf("Use a number from 1 to %d, or 0 to only take links with a key.", maxLimit))
+	}
+	if set.APITotal < 1 || set.APITotal > maxLimit {
+		return bad("api_total_per_day", fmt.Sprintf("Use a number from 1 to %d.", maxLimit))
+	}
+	if set.APITotal < set.APIPerDay {
+		return bad("api_total_per_day", "The limit for everyone can't be lower than the one for each visitor.")
 	}
 	if d := set.ExpireDays; d != 0 && (d < minExpireDays || d > maxExpireDays) {
 		return bad("expire_days", fmt.Sprintf("Use a number from %d to %d, or 0 to keep all links.", minExpireDays, maxExpireDays))

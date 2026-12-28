@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/netip"
-	"strconv"
 	"sync"
 	"time"
 )
@@ -106,15 +105,18 @@ func (l *limiter) lastHour(from netip.Prefix) int {
 	return n
 }
 
-// slowDown answers that the visitor has to wait. why is a full sentence.
-func slowDown(w http.ResponseWriter, why string, wait time.Duration) {
-	seconds := int((wait + time.Second - 1) / time.Second)
-	w.Header().Set("Retry-After", strconv.Itoa(seconds))
-	text := fmt.Sprintf("%d seconds", seconds)
-	if seconds > 90*60 {
-		text = fmt.Sprintf("%d hours", (seconds+3599)/3600)
-	} else if seconds > 90 {
-		text = fmt.Sprintf("%d minutes", (seconds+59)/60)
+func seconds(wait time.Duration) int { return int((wait + time.Second - 1) / time.Second) }
+
+// tooMany says that somebody has to wait. why is a full sentence.
+func tooMany(why string, wait time.Duration) *problem {
+	n := seconds(wait)
+	text := fmt.Sprintf("%d seconds", n)
+	if n > 90*60 {
+		text = fmt.Sprintf("%d hours", (n+3599)/3600)
+	} else if n > 90 {
+		text = fmt.Sprintf("%d minutes", (n+59)/60)
 	}
-	fail(w, http.StatusTooManyRequests, "", why+" Wait "+text+" and try again.")
+	return &problem{status: http.StatusTooManyRequests, message: why + " Wait " + text + " and try again.", wait: wait}
 }
+
+func slowDown(w http.ResponseWriter, why string, wait time.Duration) { tooMany(why, wait).send(w) }

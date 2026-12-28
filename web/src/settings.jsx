@@ -55,6 +55,8 @@ export default function Settings({ call, say, onChange }) {
         reports_per_day: amount("reports_per_day"),
         warn_after: amount("warn_after"),
         expire_days: amount("expire_days"),
+        api_per_day: amount("api_per_day"),
+        api_total_per_day: amount("api_total_per_day"),
         reserved: form.reserved.value.split(/[\s,]+/),
       });
       form.reserved.value = out.reserved.join("\n");
@@ -97,6 +99,14 @@ export default function Settings({ call, say, onChange }) {
         <p>Visitors see it when a link was reported by this many different people.</p>
         <div class="pairs">
           <Amount name="warn_after" label="Reports" value={saved.warn_after} max="100" problem={problem} />
+        </div>
+      </section>
+      <section class="panel wide">
+        <h2 class="stretchy">API without a key</h2>
+        <p>Programs can make links without a captcha, so keep these low. Use 0 for each visitor to only take links with a key.</p>
+        <div class="pairs">
+          <Amount name="api_per_day" label="Links per day, each visitor" value={saved.api_per_day} min="0" max="10000" problem={problem} />
+          <Amount name="api_total_per_day" label="Links per day, all together" value={saved.api_total_per_day} max="10000" problem={problem} />
         </div>
       </section>
       <section class="panel wide">

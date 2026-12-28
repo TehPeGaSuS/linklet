@@ -66,7 +66,7 @@ func TestManager(t *testing.T) {
 	}
 	check(map[string]Verdict{"evil.test": Fine})
 	for _, s := range []string{"evil.test", "www.evil.test", "fine.test", "tiny.test", "mine.test"} {
-		if err := st.Create(ctx, "s"+strings.ReplaceAll(s, ".", ""), "https://"+s+"/", 0, nil); err != nil {
+		if err := st.Create(ctx, store.NewLink{Slug: "s" + strings.ReplaceAll(s, ".", ""), URL: "https://" + s + "/"}); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -93,3 +93,13 @@ dialog h2 { margin: 0 0 0.75rem; font-size: 1.6rem; font-stretch: 120%; line-hei
 .rows + .quiet-button { margin-top: 1rem; }
 .keep-link { display: flex; align-items: center; gap: 0.5rem; min-height: 2.25rem; margin: 0 0.5rem; white-space: nowrap; cursor: pointer; }
 @media (max-width: 48rem) { .keep-link { margin: 0; } }
+
+.keys > p { max-width: 42rem; margin: 0; }
+.keys ul { margin: 1.5rem 0 0; padding: 0; list-style: none; }
+.keys li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.75rem 0; border-top: 1px solid color-mix(in srgb, var(--line) 45%, transparent); }
+.keys li > :first-child { flex: 1 1 16rem; min-width: 0; overflow-wrap: anywhere; }
+.keys li p { margin: 0; color: var(--soft); }
+.new-key { display: grid; gap: 0.6rem; margin-top: 1.25rem; padding: 1rem; border: 2px solid var(--pink); border-radius: 0.6rem; }
+.new-key:focus { outline: none; }
+.new-key p { margin: 0; }
+.new-key code { padding: 0.6rem 0.8rem; border-radius: 0.4rem; background: var(--page); overflow-wrap: anywhere; }

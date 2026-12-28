@@ -24,6 +24,7 @@ type Link struct {
 	ActiveAt  int64 // the last click by a person, or when its time started
 	ExpiredAt int64 // 0 if it has not expired
 	Permanent bool  // never expires
+	ExpiresAt int64 // when its maker wants it to stop working, or 0
 }
 
 // SetAdmin creates an admin, or gives an existing user the admin role and a
@@ -101,7 +102,7 @@ var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 func (s *Store) Links(ctx context.Context, search string, before int64, limit int) ([]Link, error) {
 	q := `SELECT id, slug, url, created_at, disabled_at IS NOT NULL,
 		(SELECT coalesce(sum(count), 0) FROM clicks WHERE link_id = links.id AND kind = 'clicks'),
-		active_at, coalesce(expired_at, 0), permanent FROM links WHERE deleted_at IS NULL`
+		active_at, ` + expiredAt + `, permanent, coalesce(expires_at, 0) FROM links WHERE deleted_at IS NULL`
 	var args []any
 	if before > 0 {
 		q += " AND id < ?"
@@ -120,7 +121,7 @@ func (s *Store) Links(ctx context.Context, search string, before int64, limit in
 	list := []Link{}
 	for rows.Next() {
 		var l Link
-		if err := rows.Scan(&l.ID, &l.Slug, &l.URL, &l.CreatedAt, &l.Disabled, &l.Clicks, &l.ActiveAt, &l.ExpiredAt, &l.Permanent); err != nil {
+		if err := rows.Scan(&l.ID, &l.Slug, &l.URL, &l.CreatedAt, &l.Disabled, &l.Clicks, &l.ActiveAt, &l.ExpiredAt, &l.Permanent, &l.ExpiresAt); err != nil {
 			return nil, err
 		}
 		list = append(list, l)
@@ -157,7 +158,7 @@ func (s *Store) Delete(ctx context.Context, ids []int64) error {
 var deleteLink = []string{
 	"DELETE FROM reports WHERE link_id",
 	"DELETE FROM clicks WHERE link_id",
-	`UPDATE links SET url = '', flag = 0, manage_hash = NULL, owner_id = NULL, disabled_at = NULL, expired_at = NULL,
+	`UPDATE links SET url = '', flag = 0, manage_hash = NULL, owner_id = NULL, disabled_at = NULL, expired_at = NULL, expires_at = NULL,
 		deleted_at = coalesce(deleted_at, unixepoch()) WHERE id`,
 }
 

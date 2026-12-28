@@ -41,6 +41,9 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/admin/blocklists/update", s.admin(s.updateBlocklists))
 	mux.HandleFunc("POST /api/admin/blocklists/enable", s.admin(s.enableBlocklist))
 	mux.HandleFunc("POST /api/admin/blocklists/rules", s.admin(s.setDomainRule))
+	mux.HandleFunc("GET /api/admin/keys", s.admin(s.listKeys))
+	mux.HandleFunc("POST /api/admin/keys", s.admin(s.addKey))
+	mux.HandleFunc("POST /api/admin/keys/delete", s.admin(s.deleteKey))
 	mux.HandleFunc("GET /api/admin/settings", s.admin(s.getSettings))
 	mux.HandleFunc("POST /api/admin/settings", s.admin(s.saveSettings))
 	mux.HandleFunc("GET /api/admin/links/{id}/stats", s.admin(s.adminStats))
@@ -174,11 +177,12 @@ type linkItem struct {
 	Clicks    int    `json:"clicks"`
 	Permanent bool   `json:"permanent"`
 	DeletesAt int64  `json:"deletes_at"` // set once it has expired
+	EndsAt    int64  `json:"ends_at"`    // chosen by the maker, or 0
 }
 
 func (s *Server) item(r *http.Request, l store.Link) linkItem {
 	_, deletes := s.expiry(l)
-	return linkItem{l.ID, l.Slug, s.base(r) + "/" + l.Slug, l.URL, l.CreatedAt, l.Disabled, l.Clicks, l.Permanent, deletes}
+	return linkItem{l.ID, l.Slug, s.base(r) + "/" + l.Slug, l.URL, l.CreatedAt, l.Disabled, l.Clicks, l.Permanent, deletes, l.ExpiresAt}
 }
 
 func (s *Server) listLinks(w http.ResponseWriter, r *http.Request, _ store.User) {

@@ -33,7 +33,7 @@ body {
   margin: 0 auto;
   padding: 1.25rem clamp(1rem, 4vw, 3rem) 3rem;
 }
-button, input, textarea { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 :focus-visible { outline: 3px solid var(--pink); outline-offset: 3px; }
 ::selection { background: var(--pink); color: #0d3b2e; }
 
@@ -50,7 +50,7 @@ button, input, textarea { font: inherit; color: inherit; }
 header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
 .wordmark { font-size: 1.5rem; font-weight: 800; font-stretch: 125%; color: inherit; text-decoration: none; }
 
-h1 { margin: clamp(2.5rem, 10vh, 6.5rem) 0 2rem; font-size: clamp(2.25rem, 7.4vw, 5.25rem); line-height: 1; font-weight: 800; }
+h1 { margin: clamp(2.5rem, 10vh, 6.5rem) 0 2rem; font-size: clamp(1.75rem, 7.4vw, 5.25rem); line-height: 1; font-weight: 800; }
 h1 span { display: block; }
 .h-long { font-stretch: 150%; }
 .h-short { font-stretch: 50%; }
@@ -81,8 +81,12 @@ h1 span { display: block; }
 .error:empty { display: none; }
 
 .controls { display: flex; flex-wrap: wrap; gap: 1.25rem; align-items: flex-end; margin-top: 1.75rem; }
-.ending { flex: 1 1 100%; min-width: 0; align-self: flex-start; }
-.ending label { display: block; margin-bottom: 0.4rem; color: var(--soft); }
+.choices { display: flex; flex: 1 1 100%; flex-wrap: wrap; gap: 1.25rem; min-width: 0; }
+.ending { flex: 3 1 16rem; min-width: 0; }
+.life { flex: 1 1 13rem; }
+.life select { height: 3.25rem; font-weight: 650; cursor: pointer; }
+.life option { background: var(--panel); color: var(--ink); }
+.ending label, .life label { display: block; margin-bottom: 0.4rem; color: var(--soft); }
 .ending-box { display: flex; align-items: center; min-height: 3.25rem; padding: 0 0.9rem; border: 2px solid var(--line); border-radius: 0.6rem; }
 .ending-box:focus-within { border-color: var(--pink-press); }
 .ending-box span { color: var(--soft); max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -129,6 +133,7 @@ h1 span { display: block; }
 @keyframes spring { from { font-stretch: 50%; } }
 .goes-to { display: flex; gap: 0.5ch; margin: 1.25rem 0 0; color: var(--soft); white-space: nowrap; }
 .long { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-stretch: 85%; font-weight: 500; }
+.stops { margin: 0.35rem 0 0; font-weight: 600; }
 .result-controls { align-items: center; gap: 0.75rem; }
 .copied { font-weight: 600; }
 
@@ -140,7 +145,7 @@ h1 span { display: block; }
 input[type="checkbox"], input[type="radio"] { width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--pink); flex: none; }
 textarea.box { display: block; resize: vertical; }
 
-.robot { align-self: center; }
+.robot { flex: 1; align-self: center; }
 .robot label { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; font-weight: 600; cursor: pointer; }
 .robot { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.75rem; }
 .robot-state { color: var(--soft); }
@@ -156,7 +161,7 @@ textarea.box { display: block; resize: vertical; }
 .warned-label { margin: 0; color: var(--soft); }
 .warned-to { max-height: 9rem; margin: 0.25rem 0 0; overflow: auto; font-size: 1.25rem; font-weight: 650; overflow-wrap: anywhere; }
 
-footer { margin-top: 3rem; }
+footer { display: flex; gap: 1.5rem; margin-top: 3rem; }
 noscript { display: block; max-width: 40rem; margin: 4rem auto; padding: 0 1rem; }
 
 /* The script measures the box here, which a moving width would upset. */

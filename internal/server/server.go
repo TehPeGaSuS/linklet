@@ -4,7 +4,6 @@ package server
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -20,7 +19,6 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
-	"time"
 
 	"linklet/internal/blocklist"
 	"linklet/internal/clicks"
@@ -47,6 +45,8 @@ type Server struct {
 	// links made per visitor
 	creations *limiter
 	reports   *limiter
+	apiUses   *limiter // links made without a key, per visitor
+	apiTotal  *limiter // and by everyone together
 	lists     *blocklist.Manager
 	clicks    *clicks.Counter
 	settings  atomic.Pointer[settings]
@@ -60,7 +60,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) { s.handler.S
 func New(st *store.Store, lists *blocklist.Manager, counter *clicks.Counter, dist fs.FS, baseURL string, trustedProxies []string) (*Server, error) {
 	s := &Server{store: st, lists: lists, clicks: counter, dist: dist, baseURL: strings.TrimRight(baseURL, "/"),
 		logins: newThrottle(), captcha: newCaptcha(), creations: newLimiter(linksPerHour, linksPerDay),
-		reports: newLimiter(reportsPerHour, reportsPerDay), hashing: make(chan struct{}, 2)}
+		reports: newLimiter(reportsPerHour, reportsPerDay),
+		apiUses: newLimiter(apiPerDay, apiPerDay), apiTotal: newLimiter(apiTotal, apiTotal), hashing: make(chan struct{}, 2)}
 	for _, p := range trustedProxies {
 		prefix, err := parsePrefix(p)
 		if err != nil {
@@ -99,6 +100,8 @@ func New(st *store.Store, lists *blocklist.Manager, counter *clicks.Counter, dis
 	mux.HandleFunc("GET /{slug}", s.follow)
 	mux.HandleFunc("GET /", s.notFound)
 	mux.HandleFunc("POST /api/links", s.create)
+	mux.HandleFunc("GET /api", s.apiHelp)
+	mux.HandleFunc("POST /api", s.api)
 	mux.HandleFunc("GET /api/captcha", s.getCaptcha)
 	mux.HandleFunc("GET /report", func(w http.ResponseWriter, r *http.Request) { s.page(w, http.StatusOK, "report") })
 	mux.HandleFunc("POST /api/reports", s.report)
@@ -167,7 +170,7 @@ func (s *Server) follow(w http.ResponseWriter, r *http.Request) {
 		return
 	case errors.Is(err, store.ErrExpired):
 		s.page(w, http.StatusGone, "expired", "expire", strconv.Itoa(s.settings.Load().ExpireDays),
-			"until", strconv.FormatInt(to.ExpiredAt+int64(store.Grace.Seconds()), 10))
+			"until", strconv.FormatInt(to.ExpiredAt+int64(store.Grace.Seconds()), 10), "chosen", strconv.FormatBool(to.Chosen))
 		return
 	case err != nil:
 		log.Printf("look up link: %v", err)
@@ -213,72 +216,6 @@ func read(w http.ResponseWriter, r *http.Request, v any) bool {
 	return true
 }
 
-func (s *Server) create(w http.ResponseWriter, r *http.Request) { s.createFor(w, r, 0) }
-
-// createFor makes a link. Admins are not limited, visitors (owner 0) are.
-func (s *Server) createFor(w http.ResponseWriter, r *http.Request, owner int64) {
-	var in struct {
-		URL, Slug string
-		Captcha   solution
-	}
-	if !read(w, r, &in) {
-		return
-	}
-	set := s.settings.Load()
-	if text := set.pausedText(); owner == 0 && text != "" {
-		fail(w, http.StatusServiceUnavailable, "", text)
-		return
-	}
-	dest, err := s.destination(r, in.URL)
-	slug := strings.TrimSpace(in.Slug)
-	if err == nil && slug != "" {
-		err = links.CheckSlug(slug)
-		// Admins can use the endings they reserved.
-		if err == nil && owner == 0 && set.isReserved(slug) {
-			err = links.ErrReserved
-		}
-	}
-	var le *links.Error
-	if errors.As(err, &le) {
-		fail(w, http.StatusUnprocessableEntity, le.Field, le.Message)
-		return
-	}
-	undo := func() {}
-	if owner == 0 {
-		if !s.captcha.accept(in.Captcha) {
-			badCaptcha(w)
-			return
-		}
-		var wait time.Duration
-		if wait, undo = s.creations.take(s.visitor(r)); wait > 0 {
-			slowDown(w, "Your network made a lot of links.", wait)
-			return
-		}
-	}
-	var token string
-	var manage []byte
-	if owner == 0 {
-		token = rand.Text()
-		manage = hashToken(token)
-	}
-	slug, err = s.save(r, slug, dest, owner, manage)
-	switch {
-	case err == links.ErrTaken:
-		undo()
-		fail(w, http.StatusConflict, "slug", links.ErrTaken.Error())
-	case err != nil:
-		undo()
-		log.Printf("create link: %v", err)
-		fail(w, http.StatusInternalServerError, "", "The link could not be saved. Try again in a moment.")
-	default:
-		out := map[string]string{"slug": slug, "short_url": s.base(r) + "/" + slug, "url": dest}
-		if token != "" {
-			out["manage_url"] = s.manageURL(r, token)
-		}
-		reply(w, http.StatusCreated, out)
-	}
-}
-
 // destination checks a link someone wants to shorten.
 func (s *Server) destination(r *http.Request, raw string) (string, error) {
 	dest, err := links.CleanURL(raw, s.host, hostname(r.Host))
@@ -291,22 +228,22 @@ func (s *Server) destination(r *http.Request, raw string) (string, error) {
 	return dest, nil
 }
 
-// save stores the link under slug, or under a random one if slug is empty.
-func (s *Server) save(r *http.Request, slug, dest string, owner int64, manage []byte) (string, error) {
-	if slug != "" {
-		err := s.store.Create(r.Context(), slug, dest, owner, manage)
+// save stores a link, under a random slug if it has none.
+func (s *Server) save(r *http.Request, l store.NewLink) (slug string, err error) {
+	if l.Slug != "" {
+		err := s.store.Create(r.Context(), l)
 		if errors.Is(err, store.ErrExists) {
 			err = links.ErrTaken
 		}
-		return slug, err
+		return l.Slug, err
 	}
 	for range 10 {
-		slug = links.RandomSlug()
-		if s.settings.Load().isReserved(slug) {
+		l.Slug = links.RandomSlug()
+		if s.settings.Load().isReserved(l.Slug) {
 			continue
 		}
-		if err := s.store.Create(r.Context(), slug, dest, owner, manage); !errors.Is(err, store.ErrExists) {
-			return slug, err
+		if err := s.store.Create(r.Context(), l); !errors.Is(err, store.ErrExists) {
+			return l.Slug, err
 		}
 	}
 	return "", errors.New("no free random slug after 10 tries")

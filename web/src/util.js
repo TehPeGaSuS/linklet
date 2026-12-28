@@ -34,3 +34,6 @@ export async function api(path, body) {
 
 // "a year", or for example "90 days"
 export const span = (days) => (days === 365 ? "a year" : `${days} days`);
+
+const moment = new Intl.DateTimeFormat(undefined, { dateStyle: "long", timeStyle: "short" });
+export const endTime = (seconds) => moment.format(seconds * 1000);

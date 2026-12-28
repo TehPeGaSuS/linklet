@@ -10,7 +10,7 @@ import { useQR } from "./qrbutton.jsx";
 import Preview from "./preview.jsx";
 import Report from "./report.jsx";
 import { RobotCheck } from "./robot.jsx";
-import { copyText, widthFor, span } from "./util.js";
+import { copyText, widthFor, endTime, span } from "./util.js";
 
 const storedTheme = () => {
   try {
@@ -46,6 +46,7 @@ function useTheme() {
 function Form({ onDone }) {
   const [url, setURL] = useState("");
   const [slug, setSlug] = useState("");
+  const [expires, setExpires] = useState("");
   const [problem, setProblem] = useState(null);
   const [busy, setBusy] = useState(""); // what the button says meanwhile
   const [human, setHuman] = useState(false);
@@ -79,7 +80,7 @@ function Form({ onDone }) {
     setBusy("Checking");
     setProblem(null);
     try {
-      onDone(await apiWithCaptcha("/api/links", { url, slug }, () => setBusy("Shortening")));
+      onDone(await apiWithCaptcha("/api/links", { url, slug, expires }, () => setBusy("Shortening")));
     } catch (err) {
       setProblem(err);
       setBusy("");
@@ -122,27 +123,40 @@ function Form({ onDone }) {
       />
       <p id="url-error" class="error" role="alert">{errorFor("url") || errorFor("")}</p>
       <div class="controls">
-        <div class="ending">
-          <label for="slug">Choose the ending, or leave it empty for a random one</label>
-          <div class="ending-box">
-            <span>{location.host}/</span>
-            <input
-              id="slug"
-              ref={slugBox}
-              value={slug}
-              maxLength={64}
-              autocomplete="off"
-              autocapitalize="off"
-              spellcheck={false}
-              aria-invalid={!!errorFor("slug")}
-              aria-describedby="slug-error"
-              onInput={(e) => {
-                setSlug(e.target.value);
-                setProblem(null);
-              }}
-            />
+        <div class="choices">
+          <div class="ending">
+            <label for="slug">Ending, or empty for a random one</label>
+            <div class="ending-box">
+              <span>{location.host}/</span>
+              <input
+                id="slug"
+                ref={slugBox}
+                value={slug}
+                maxLength={64}
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck={false}
+                aria-invalid={!!errorFor("slug")}
+                aria-describedby="slug-error"
+                onInput={(e) => {
+                  setSlug(e.target.value);
+                  setProblem(null);
+                }}
+              />
+            </div>
+            <p id="slug-error" class="error" role="alert">{errorFor("slug")}</p>
           </div>
-          <p id="slug-error" class="error" role="alert">{errorFor("slug")}</p>
+          <div class="life">
+            <label for="life">How long it works</label>
+            <select id="life" class="box" value={expires} onChange={(e) => setExpires(e.target.value)}>
+              <option value="">{Number(document.documentElement.dataset.expire) > 0 ? "While people use it" : "For good"}</option>
+              <option value="1h">1 hour</option>
+              <option value="1d">1 day</option>
+              <option value="1w">1 week</option>
+              <option value="30d">30 days</option>
+              <option value="90d">90 days</option>
+            </select>
+          </div>
         </div>
         <RobotCheck checked={human} error={errorFor("captcha")} onChange={(on) => {
           setHuman(on);
@@ -203,6 +217,7 @@ function Result({ link, onAgain }) {
       <p class="goes-to">
         Goes to <span class="long stretchy" title={link.url}>{link.url}</span>
       </p>
+      {link.ends_at > 0 && <p class="stops">Stops working on {endTime(link.ends_at)}</p>}
       <div class="controls result-controls">
         <button class="main-button" type="button" onClick={() => copy(link.short_url, "Copied")}>Copy link</button>
         {qrButton}
@@ -256,11 +271,13 @@ function Notice({ title, children }) {
 }
 
 function Expired() {
-  const { expire, until } = document.documentElement.dataset;
+  const { expire, until, chosen } = document.documentElement.dataset;
   const day = new Intl.DateTimeFormat(undefined, { dateStyle: "long" }).format(until * 1000);
   return (
     <Notice title="Expired.">
-      Nobody used this link for {expire > 0 ? span(Number(expire)) : "a long time"}, so it stopped working. If you made it, open its manage link before {day} to bring it back.
+      {chosen === "true"
+        ? "This link was made to work only for a limited time, and that time is over."
+        : `Nobody used this link for ${expire > 0 ? span(Number(expire)) : "a long time"}, so it stopped working.`} If you made it, open its manage link before {day} to bring it back.
     </Notice>
   );
 }
@@ -294,6 +311,7 @@ function Footer() {
   return (
     <footer>
       <a class="text-link" href={`/report${link}`}>Report a short link</a>
+      {page === "home" && <a class="text-link" href="/api">API</a>}
     </footer>
   );
 }

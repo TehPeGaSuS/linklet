@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import "./admin.css";
 import Blocklists from "./blocklists.jsx";
+import Keys from "./keys.jsx";
 import { reasons } from "./report.jsx";
 import Settings from "./settings.jsx";
 import Stats from "./stats.jsx";
@@ -92,7 +93,7 @@ function Edit({ link, call, onDone }) {
       }
       if (permanent !== link.permanent) {
         await call(`/api/admin/links/${permanent ? "permanent" : "temporary"}`, { ids: [link.id] });
-        Object.assign(changes, { permanent, deletes_at: 0 });
+        Object.assign(changes, { permanent, deletes_at: 0, ends_at: 0 });
       }
       onDone(changes);
     } catch (err) {
@@ -126,6 +127,7 @@ function Row({ link, selected, onSelect, call, act, onEdit, say }) {
           {link.disabled && <span class="state">Disabled</span>}
           {link.deletes_at > 0 && <span class="state">Expired</span>}
           {link.deletes_at > 0 && <span>Will be deleted on {days.format(link.deletes_at * 1000)}</span>}
+          {link.ends_at > 0 && !link.deletes_at && <span title={exact.format(link.ends_at * 1000)}>Ends {days.format(link.ends_at * 1000)}</span>}
           {link.permanent && <span>Never expires</span>}
           <span>{link.clicks === 1 ? "1 click" : `${amount.format(link.clicks)} clicks`}</span>
           <time dateTime={new Date(link.created_at * 1000).toISOString()} title={exact.format(link.created_at * 1000)}>
@@ -210,7 +212,7 @@ function Links({ call, change, say }) {
     const hit = new Set(ids);
     setLinks((old) => action === "delete"
       ? old.filter((l) => !hit.has(l.id))
-      : old.map((l) => (hit.has(l.id) ? { ...l, ...(action === "revive" ? { deletes_at: 0 } : { disabled: action === "disable" }) } : l)));
+      : old.map((l) => (hit.has(l.id) ? { ...l, ...(action === "revive" ? { deletes_at: 0, ends_at: 0 } : { disabled: action === "disable" }) } : l)));
     if (action === "delete") setPicked((old) => new Set([...old].filter((id) => !hit.has(id))));
   };
   const act = (action, ids) => (action === "delete" ? setDeleting(links.filter((l) => ids.includes(l.id))) : run(action, ids));
@@ -325,7 +327,7 @@ function Reports({ call, change, say, onTotal }) {
   );
 }
 
-const views = { links: "Links", reports: "Reports", blocklists: "Blocklists", settings: "Settings" };
+const views = { links: "Links", reports: "Reports", blocklists: "Blocklists", settings: "Settings", keys: "API keys" };
 const currentView = () => (views[location.hash.slice(1)] ? location.hash.slice(1) : "links");
 
 function Panel({ username, onLogout }) {
@@ -394,6 +396,7 @@ function Panel({ username, onLogout }) {
       {view === "links" && <Links call={call} change={change} say={say} />}
       {view === "reports" && <Reports call={call} change={change} say={say} onTotal={setTotal} />}
       {view === "blocklists" && <Blocklists call={call} say={say} onChange={recount} />}
+      {view === "keys" && <Keys call={call} say={say} />}
       {view === "settings" && <Settings call={call} say={say} onChange={recount} />}
       <p class={message ? "toast" : "offscreen"} role="status">{message}</p>
     </main>

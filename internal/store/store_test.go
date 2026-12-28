@@ -15,10 +15,10 @@ func TestStore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Create(ctx, "Hello", "https://example.com/", 0, nil); err != nil {
+	if err := s.Create(ctx, NewLink{Slug: "Hello", URL: "https://example.com/"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Create(ctx, "hello", "https://other.example/", 0, nil); !errors.Is(err, ErrExists) {
+	if err := s.Create(ctx, NewLink{Slug: "hello", URL: "https://other.example/"}); !errors.Is(err, ErrExists) {
 		t.Fatalf("same slug in another case: %v", err)
 	}
 	if _, err := s.Destination(ctx, "nope", 3); !errors.Is(err, ErrNotFound) {
@@ -45,7 +45,7 @@ func TestSameSlugAtOnce(t *testing.T) {
 	var wg sync.WaitGroup
 	errs := make(chan error, 20)
 	for range 20 {
-		wg.Go(func() { errs <- s.Create(context.Background(), "race", "https://example.com/", 0, nil) })
+		wg.Go(func() { errs <- s.Create(context.Background(), NewLink{Slug: "race", URL: "https://example.com/"}) })
 	}
 	wg.Wait()
 	close(errs)

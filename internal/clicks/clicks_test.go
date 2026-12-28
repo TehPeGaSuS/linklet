@@ -74,8 +74,8 @@ func TestCounter(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	st.Create(ctx, "one", "https://example.com", 0, nil)
-	st.Create(ctx, "two", "https://example.com", 0, nil)
+	st.Create(ctx, store.NewLink{Slug: "one", URL: "https://example.com"})
+	st.Create(ctx, store.NewLink{Slug: "two", URL: "https://example.com"})
 	c := New(st)
 	now := time.Date(2026, 12, 27, 23, 59, 0, 0, time.Local)
 	c.now = func() time.Time { return now }

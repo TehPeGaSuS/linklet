@@ -2,7 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 import { forget, updateMine } from "./mylinks.jsx";
 import { useQR } from "./qrbutton.jsx";
 import Stats from "./stats.jsx";
-import { api, copyText, span } from "./util.js";
+import { api, copyText, endTime, span } from "./util.js";
 
 const time = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: "long" });
@@ -67,11 +67,12 @@ function Own({ link, token, onChange, onDeleted }) {
         <a class="own-link stretchy" href={link.short_url}>{link.short_url.replace(/^https?:\/\//, "")}</a>
         <p class="soft">
           Made on {date.format(link.created_at * 1000)}.
-          {link.expires_at > 0 && !link.disabled && ` Expires on ${date.format(link.expires_at * 1000)} if nobody clicks it before then.`}
+          {link.ends_at > 0 && !link.deletes_at && ` Stops working on ${endTime(link.ends_at)}.`}
+          {link.expires_at > 0 && !(link.ends_at > 0 && link.ends_at < link.expires_at) && !link.disabled && ` Expires on ${date.format(link.expires_at * 1000)} if nobody clicks it before then.`}
         </p>
         {link.deletes_at > 0 && !link.disabled && (
           <div class="expired">
-            <p>This link expired{link.expire_days > 0 && `, because nobody clicked it for ${span(link.expire_days)}`}. It will be deleted on {date.format(link.deletes_at * 1000)}.</p>
+            <p>This link expired{link.ends_at > 0 && link.ends_at * 1000 <= Date.now() ? ` on ${endTime(link.ends_at)}, as chosen when it was made` : link.expire_days > 0 && `, because nobody clicked it for ${span(link.expire_days)}`}. It will be deleted on {date.format(link.deletes_at * 1000)}.</p>
             <button class="main-button" type="button" onClick={revive}>Bring it back</button>
           </div>
         )}
