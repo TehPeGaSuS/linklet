@@ -1,0 +1,142 @@
+:root {
+  --page: #c9e8d8;
+  --panel: #f3fbf7;
+  --ink: #0d3b2e;
+  --soft: #3a6656;
+  --line: #558a75;
+  --pink: #ff85ab;
+  --pink-press: #f56a96;
+  --error: #a3123f;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --page: #0d3b2e;
+  --panel: #154c3c;
+  --ink: #e2f5ec;
+  --soft: #a5cfbd;
+  --line: #6ba08c;
+  --pink-press: #ffa3c0;
+  --error: #ffb3c9;
+  color-scheme: dark;
+}
+
+*, ::before, ::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--page);
+  color: var(--ink);
+  font: 1.0625rem/1.5 "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
+}
+#app {
+  max-width: 68rem;
+  margin: 0 auto;
+  padding: 1.25rem clamp(1rem, 4vw, 3rem) 3rem;
+}
+button, input, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--pink); outline-offset: 3px; }
+::selection { background: var(--pink); color: #0d3b2e; }
+
+.stretchy { font-family: "Anybody Variable", sans-serif; }
+.offscreen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.wordmark { font-size: 1.5rem; font-weight: 800; font-stretch: 125%; color: inherit; text-decoration: none; }
+
+h1 { margin: clamp(2.5rem, 10vh, 6.5rem) 0 2rem; font-size: clamp(2.25rem, 7.4vw, 5.25rem); line-height: 1; font-weight: 800; }
+h1 span { display: block; }
+.h-long { font-stretch: 150%; }
+.h-short { font-stretch: 50%; }
+
+.panel { background: var(--panel); border-radius: 1.5rem; padding: clamp(1.25rem, 3.5vw, 2.25rem); }
+
+textarea {
+  display: block;
+  width: 100%;
+  max-height: 40vh;
+  padding: 0 0 0.5rem;
+  border: 0;
+  border-bottom: 3px solid var(--ink);
+  border-radius: 0;
+  background: none;
+  resize: none;
+  field-sizing: content;
+  font-size: clamp(1.5rem, 4vw, 2.25rem);
+  line-height: 1.25;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  transition: font-stretch 0.25s ease-out;
+}
+textarea:focus { outline: none; border-color: var(--pink-press); }
+textarea::placeholder { color: var(--soft); opacity: 1; }
+
+.error { margin: 0.5rem 0 0; color: var(--error); font-weight: 600; }
+.error:empty { display: none; }
+
+.controls { display: flex; flex-wrap: wrap; gap: 1.25rem; align-items: flex-end; margin-top: 1.75rem; }
+.ending { flex: 1 1 20rem; min-width: 0; align-self: flex-start; }
+.ending label { display: block; margin-bottom: 0.4rem; color: var(--soft); }
+.ending-box { display: flex; align-items: center; min-height: 3.25rem; padding: 0 0.9rem; border: 2px solid var(--line); border-radius: 0.6rem; }
+.ending-box:focus-within { border-color: var(--pink-press); }
+.ending-box span { color: var(--soft); max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ending-box input { flex: 1; min-width: 0; padding: 0.7rem 0; border: 0; background: none; outline: none; font-weight: 650; }
+
+.main-button {
+  display: inline-block;
+  min-height: 3.25rem;
+  padding: 0.75rem 1.75rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: var(--pink);
+  color: #0d3b2e;
+  font-size: 1.125rem;
+  font-weight: 750;
+  text-decoration: none;
+  cursor: pointer;
+}
+.main-button:hover, .main-button:active { background: var(--pink-press); }
+.main-button:disabled { cursor: wait; opacity: 0.7; }
+.quiet-button { min-height: 2.75rem; padding: 0 0.25rem; border: 0; background: none; font-weight: 600; text-decoration: underline; text-underline-offset: 0.25em; cursor: pointer; }
+.quiet-button:hover { text-decoration-thickness: 2px; }
+
+.short {
+  display: block;
+  color: inherit;
+  font-size: clamp(1.75rem, 6vw, 3.75rem);
+  line-height: 1.15;
+  font-weight: 800;
+  font-stretch: var(--fit);
+  overflow-wrap: anywhere;
+  text-decoration-color: var(--pink);
+  text-decoration-thickness: 0.09em;
+  text-underline-offset: 0.16em;
+  animation: spring 0.7s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+@keyframes spring { from { font-stretch: 50%; } }
+.goes-to { display: flex; gap: 0.5ch; margin: 1.25rem 0 0; color: var(--soft); white-space: nowrap; }
+.long { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-stretch: 85%; font-weight: 500; }
+.result-controls { align-items: center; }
+.copied { font-weight: 600; }
+
+.note { margin: 1.25rem 0 0; font-weight: 600; }
+.missing { max-width: 36rem; margin: 0 0 2rem; font-size: 1.25rem; overflow-wrap: anywhere; }
+noscript { display: block; max-width: 40rem; margin: 4rem auto; padding: 0 1rem; }
+
+/* The script measures the box here, which a moving width would upset. */
+@supports not (field-sizing: content) {
+  textarea { transition: none; }
+}
+@media (max-width: 34rem) {
+  .controls .main-button { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  textarea { transition: none; }
+  .short { animation: none; }
+}

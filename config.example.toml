@@ -1,0 +1,9 @@
+# Address to listen on. Keep it on localhost and put a reverse proxy in front.
+listen = "127.0.0.1:8090"
+
+# Public address, used to build short links, for example "https://example.com".
+# Empty: use the address the visitor's browser asked for. Set it behind a proxy.
+base_url = ""
+
+# SQLite database file, created if missing.
+database = "linklet.db"
