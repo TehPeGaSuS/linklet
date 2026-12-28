@@ -7,10 +7,6 @@ import (
 	"crypto/sha256"
 )
 
-// WarnAfter is how many different reporters it takes until visitors of a link
-// see a warning first.
-const WarnAfter = 3
-
 type Report struct {
 	Reason    string
 	Details   string
@@ -58,7 +54,7 @@ func (s *Store) CountReported(ctx context.Context) (n int, err error) {
 
 // Reported lists links with open reports or to blocked sites, the most
 // reported first. A blocked site counts as much as a warning.
-func (s *Store) Reported(ctx context.Context, limit int) ([]ReportedLink, error) {
+func (s *Store) Reported(ctx context.Context, limit, warnAfter int) ([]ReportedLink, error) {
 	rows, err := s.db.QueryContext(ctx, `WITH top AS (
 			SELECT l.id, count(r.id) AS n, count(r.id) + (l.flag = 1) * ?1 AS weight, coalesce(max(r.created_at), 0) AS latest
 			FROM links l LEFT JOIN reports r ON r.link_id = l.id WHERE l.id IN `+reportedLinks+`
@@ -66,7 +62,7 @@ func (s *Store) Reported(ctx context.Context, limit int) ([]ReportedLink, error)
 		SELECT l.id, l.slug, l.url, l.created_at, l.flag = 1, l.flag = 1 OR l.dismissed_at IS NULL AND top.n >= ?1,
 			coalesce(r.reason, ''), coalesce(r.details, ''), coalesce(r.email, ''), coalesce(r.created_at, 0)
 		FROM top JOIN links l ON l.id = top.id LEFT JOIN reports r ON r.link_id = l.id
-		ORDER BY top.weight DESC, top.latest DESC, l.id DESC, r.created_at DESC, r.id DESC`, WarnAfter, limit)
+		ORDER BY top.weight DESC, top.latest DESC, l.id DESC, r.created_at DESC, r.id DESC`, warnAfter, limit)
 	if err != nil {
 		return nil, err
 	}

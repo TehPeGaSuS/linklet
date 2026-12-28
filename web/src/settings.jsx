@@ -1,0 +1,102 @@
+import { useEffect, useState } from "preact/hooks";
+
+function Amount({ name, label, value, max, problem }) {
+  return (
+    <div>
+      <label for={name}>{label}</label>
+      <input id={name} class="box" name={name} type="number" inputMode="numeric" min="1" max={max} step="1" defaultValue={value} aria-describedby={`${name}-error`} />
+      <p id={`${name}-error`} class="error" role="alert">{problem(name)}</p>
+    </div>
+  );
+}
+
+export default function Settings({ call, say, onChange }) {
+  const [saved, setSaved] = useState(null);
+  const [paused, setPaused] = useState(false);
+  const [failed, setFailed] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    call("/api/admin/settings").then((out) => {
+      setSaved(out);
+      setPaused(out.paused);
+    }, (err) => say(err.error));
+  }, []);
+  if (!saved) return null;
+
+  const problem = (field) => (failed?.field === field ? failed.error : null);
+  const submit = async (e) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const amount = (name) => Number.parseInt(form[name].value, 10) || 0;
+    setBusy(true);
+    setFailed(null);
+    try {
+      const out = await call("/api/admin/settings", {
+        paused,
+        pause_message: form.pause_message.value,
+        links_per_hour: amount("links_per_hour"),
+        links_per_day: amount("links_per_day"),
+        reports_per_hour: amount("reports_per_hour"),
+        reports_per_day: amount("reports_per_day"),
+        warn_after: amount("warn_after"),
+        reserved: form.reserved.value.split(/[\s,]+/),
+      });
+      form.reserved.value = out.reserved.join("\n");
+      say("Settings saved");
+      onChange();
+    } catch (err) {
+      setFailed(err);
+      form.elements[err.field]?.focus();
+    }
+    setBusy(false);
+  };
+
+  return (
+    <form class="settings" onSubmit={submit} noValidate>
+      <section class="panel wide">
+        <h2 class="stretchy">New links from visitors</h2>
+        <label class="switch">
+          <input type="checkbox" checked={paused} onChange={(e) => setPaused(e.target.checked)} />
+          <strong>Pause</strong>
+        </label>
+        <p>Links that already exist keep working, and you can still make links here.</p>
+        <div>
+          <label for="pause_message">Message on the front page while paused, empty for the standard one</label>
+          <textarea id="pause_message" class="box" name="pause_message" rows="2" maxLength={500} defaultValue={saved.pause_message} aria-describedby="pause_message-error" />
+          <p id="pause_message-error" class="error" role="alert">{problem("pause_message")}</p>
+        </div>
+      </section>
+      <section class="panel">
+        <h2 class="stretchy">Limits for each visitor</h2>
+        <p>Links you make here don't count.</p>
+        <div class="pairs">
+          <Amount name="links_per_hour" label="Links per hour" value={saved.links_per_hour} max="10000" problem={problem} />
+          <Amount name="links_per_day" label="Links per day" value={saved.links_per_day} max="10000" problem={problem} />
+          <Amount name="reports_per_hour" label="Reports per hour" value={saved.reports_per_hour} max="10000" problem={problem} />
+          <Amount name="reports_per_day" label="Reports per day" value={saved.reports_per_day} max="10000" problem={problem} />
+        </div>
+      </section>
+      <section class="panel">
+        <h2 class="stretchy">Warning page</h2>
+        <p>Visitors see it when a link was reported by this many different people.</p>
+        <div class="pairs">
+          <Amount name="warn_after" label="Reports" value={saved.warn_after} max="100" problem={problem} />
+        </div>
+      </section>
+      <section class="panel wide">
+        <h2 class="stretchy">Reserved endings</h2>
+        <p>Only you can use these. Some are always reserved, such as admin and report. Links that already exist are not affected.</p>
+        <div>
+          <label for="reserved">One on each line</label>
+          <textarea id="reserved" class="box" name="reserved" rows="5" autocapitalize="off" spellcheck={false} defaultValue={saved.reserved.join("\n")} aria-describedby="reserved-error" />
+          <p id="reserved-error" class="error" role="alert">{problem("reserved")}</p>
+        </div>
+      </section>
+      <div class="wide save">
+        <button class="main-button" type="submit" disabled={busy}>{busy ? "Saving" : "Save settings"}</button>
+        <p class="error" role="alert">{problem("")}</p>
+      </div>
+    </form>
+  );
+}

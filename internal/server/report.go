@@ -68,7 +68,7 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) {
 		}
 		return true
 	}
-	if _, _, err := s.store.Destination(r.Context(), slug); gone(err) {
+	if _, _, err := s.store.Destination(r.Context(), slug, s.settings.Load().WarnAfter); gone(err) {
 		return
 	}
 	if !s.captcha.accept(in.Captcha) {
@@ -119,7 +119,7 @@ func validEmail(e string) bool {
 }
 
 func (s *Server) listReports(w http.ResponseWriter, r *http.Request, _ store.User) {
-	list, err := s.store.Reported(r.Context(), reportedShown)
+	list, err := s.store.Reported(r.Context(), reportedShown, s.settings.Load().WarnAfter)
 	if err != nil {
 		s.broken(w, "list reports", err)
 		return

@@ -3,6 +3,7 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,6 +16,8 @@ import (
 	"net/netip"
 	"net/url"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"linklet/internal/blocklist"
@@ -41,6 +44,8 @@ type Server struct {
 	creations *limiter
 	reports   *limiter
 	lists     *blocklist.Manager
+	settings  atomic.Pointer[settings]
+	saving    sync.Mutex    // held while the settings change
 	hashing   chan struct{} // limits how many passwords are checked at once
 }
 
@@ -71,8 +76,17 @@ func New(st *store.Store, lists *blocklist.Manager, dist fs.FS, baseURL string, 
 	if s.index, err = fs.ReadFile(dist, "index.html"); err != nil {
 		return nil, errors.New("the front end is not built, run make web first")
 	}
+	if err := s.loadSettings(context.Background()); err != nil {
+		return nil, err
+	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) { s.page(w, http.StatusOK, "home") })
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+		if text := s.settings.Load().pausedText(); text != "" {
+			s.page(w, http.StatusOK, "home", "paused", text)
+			return
+		}
+		s.page(w, http.StatusOK, "home")
+	})
 	s.adminRoutes(mux)
 	mux.HandleFunc("GET /{slug}", s.follow)
 	mux.HandleFunc("GET /", s.notFound)
@@ -103,14 +117,14 @@ func headers(next http.Handler) http.Handler {
 }
 
 // page sends the front end and tells it which page to show, in data-page.
-// The warning page also gets the destination.
-func (s *Server) page(w http.ResponseWriter, status int, name string, dest ...string) {
+// data is more names and values, for example the destination for a warning.
+func (s *Server) page(w http.ResponseWriter, status int, name string, data ...string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.WriteHeader(status)
 	attrs := `<html data-page="` + name + `" `
-	if len(dest) > 0 {
-		attrs += `data-to="` + html.EscapeString(dest[0]) + `" `
+	for i := 0; i < len(data); i += 2 {
+		attrs += "data-" + data[i] + `="` + html.EscapeString(data[i+1]) + `" `
 	}
 	w.Write(bytes.Replace(s.index, []byte("<html "), []byte(attrs), 1))
 }
@@ -120,7 +134,7 @@ func (s *Server) notFound(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) follow(w http.ResponseWriter, r *http.Request) {
-	dest, warn, err := s.store.Destination(r.Context(), r.PathValue("slug"))
+	dest, warn, err := s.store.Destination(r.Context(), r.PathValue("slug"), s.settings.Load().WarnAfter)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		s.notFound(w, r)
@@ -138,7 +152,7 @@ func (s *Server) follow(w http.ResponseWriter, r *http.Request) {
 	}
 	if warn {
 		w.Header().Set("X-Robots-Tag", "noindex")
-		s.page(w, http.StatusOK, "warning", dest)
+		s.page(w, http.StatusOK, "warning", "to", dest)
 		return
 	}
 	// 302 and no-store: every click reaches us, and edits work at once.
@@ -177,10 +191,19 @@ func (s *Server) createFor(w http.ResponseWriter, r *http.Request, owner int64) 
 	if !read(w, r, &in) {
 		return
 	}
+	set := s.settings.Load()
+	if text := set.pausedText(); owner == 0 && text != "" {
+		fail(w, http.StatusServiceUnavailable, "", text)
+		return
+	}
 	dest, err := s.destination(r, in.URL)
 	slug := strings.TrimSpace(in.Slug)
 	if err == nil && slug != "" {
 		err = links.CheckSlug(slug)
+		// Admins can use the endings they reserved.
+		if err == nil && owner == 0 && set.isReserved(slug) {
+			err = links.ErrReserved
+		}
 	}
 	var le *links.Error
 	if errors.As(err, &le) {
@@ -236,6 +259,9 @@ func (s *Server) save(r *http.Request, slug, dest string, owner int64) (string, 
 	}
 	for range 10 {
 		slug = links.RandomSlug()
+		if s.settings.Load().isReserved(slug) {
+			continue
+		}
 		if err := s.store.Create(r.Context(), slug, dest, owner); !errors.Is(err, store.ErrExists) {
 			return slug, err
 		}

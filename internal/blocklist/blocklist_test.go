@@ -73,7 +73,7 @@ func TestManager(t *testing.T) {
 	reported := func(want string) {
 		t.Helper()
 		m.checkLinks(ctx)
-		l, err := st.Reported(ctx, 50)
+		l, err := st.Reported(ctx, 50, 3)
 		n, err2 := st.CountReported(ctx)
 		if err != nil || err2 != nil || n != len(l) {
 			t.Fatal(err, err2, n)
@@ -95,7 +95,7 @@ func TestManager(t *testing.T) {
 		"host.test": Fine, "bad.host.test": Dangerous, "example.com": Fine, "tiny.test": Shortener, "both.test": Dangerous, "192.0.2.1": Fine}
 	check(listed)
 	reported("swwweviltest seviltest")
-	if _, warn, _ := st.Destination(ctx, "seviltest"); !warn {
+	if _, warn, _ := st.Destination(ctx, "seviltest", 3); !warn {
 		t.Error("no warning")
 	}
 
@@ -114,7 +114,7 @@ func TestManager(t *testing.T) {
 	// Dismissed links stay quiet until the site is listed anew.
 	st.Dismiss(ctx, []int64{1, 2})
 	reported("")
-	if _, warn, _ := st.Destination(ctx, "seviltest"); warn {
+	if _, warn, _ := st.Destination(ctx, "seviltest", 3); warn {
 		t.Error("warning after dismissing")
 	}
 

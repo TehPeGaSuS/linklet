@@ -189,14 +189,15 @@ function Result({ link, onAgain }) {
 
 function Home() {
   const [link, setLink] = useState(null);
+  const paused = document.documentElement.dataset.paused;
   return (
     <main>
       <h1>
         <span class="stretchy h-long">Long link in,</span>
         <span class="stretchy h-short">short link out.</span>
       </h1>
-      {link ? <Result link={link} onAgain={() => setLink(null)} /> : <Form onDone={setLink} />}
-      <p class="note">No account needed.</p>
+      {paused ? <p class="panel paused">{paused}</p> : link ? <Result link={link} onAgain={() => setLink(null)} /> : <Form onDone={setLink} />}
+      {!paused && <p class="note">No account needed.</p>}
     </main>
   );
 }

@@ -82,6 +82,10 @@ var migrations = []string{
 		domain  TEXT PRIMARY KEY,
 		blocked INTEGER NOT NULL -- 0 is always allowed
 	);`,
+	`CREATE TABLE settings (
+		id    INTEGER PRIMARY KEY CHECK (id = 1),
+		value TEXT NOT NULL
+	);`,
 }
 
 const (
@@ -144,12 +148,12 @@ func (s *Store) Create(ctx context.Context, slug, url string, owner int64) error
 }
 
 // Destination returns where a slug points to, and whether to warn visitors
-// because the link was reported or goes to a blocked site.
-func (s *Store) Destination(ctx context.Context, slug string) (u string, warn bool, err error) {
+// because the link was reported warnAfter times or goes to a blocked site.
+func (s *Store) Destination(ctx context.Context, slug string, warnAfter int) (u string, warn bool, err error) {
 	var disabled, deleted bool
 	err = s.db.QueryRowContext(ctx, `SELECT url, disabled_at IS NOT NULL, deleted_at IS NOT NULL,
 			flag = 1 OR dismissed_at IS NULL AND (SELECT count(*) FROM reports WHERE link_id = links.id) >= ?
-		FROM links WHERE slug = ?`, WarnAfter, slug).Scan(&u, &disabled, &deleted, &warn)
+		FROM links WHERE slug = ?`, warnAfter, slug).Scan(&u, &disabled, &deleted, &warn)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return "", false, ErrNotFound

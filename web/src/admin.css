@@ -74,3 +74,13 @@ dialog h2 { margin: 0 0 0.75rem; font-size: 1.6rem; font-stretch: 120%; line-hei
 .domains li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; border-top: 1px solid color-mix(in srgb, var(--line) 45%, transparent); }
 .domains li:first-child { border-top: 0; }
 .domains span { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+
+.settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr)); gap: 1.25rem; }
+.settings .wide { grid-column: 1 / -1; }
+.settings h2 { margin: 0 0 0.35rem; font-size: 1.35rem; font-stretch: 120%; line-height: 1.2; }
+.settings section > p { max-width: 42rem; margin: 0 0 1rem; color: var(--soft); }
+.settings section div > label { display: block; margin-bottom: 0.4rem; color: var(--soft); }
+.settings .switch { display: flex; align-items: center; gap: 0.75rem; min-height: 2.25rem; font-size: 1.125rem; cursor: pointer; }
+.pairs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+.save { display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem; }
+.save .error { margin: 0; }

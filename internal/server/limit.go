@@ -27,6 +27,12 @@ func newLimiter(perHour, perDay int) *limiter {
 	return &limiter{perHour: perHour, perDay: perDay, seen: map[netip.Prefix][]time.Time{}, now: time.Now}
 }
 
+func (l *limiter) set(perHour, perDay int) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.perHour, l.perDay = perHour, perDay
+}
+
 // take counts one use, or returns how long to wait. A use that came to
 // nothing can be given back by calling undo.
 func (l *limiter) take(from netip.Prefix) (wait time.Duration, undo func()) {

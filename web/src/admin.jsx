@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import "./admin.css";
 import Blocklists from "./blocklists.jsx";
 import { reasons } from "./report.jsx";
+import Settings from "./settings.jsx";
 import { api, copyText } from "./util.js";
 
 const days = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
@@ -304,7 +305,7 @@ function Reports({ call, change, say, onTotal }) {
   );
 }
 
-const views = { links: "Links", reports: "Reports", blocklists: "Blocklists" };
+const views = { links: "Links", reports: "Reports", blocklists: "Blocklists", settings: "Settings" };
 const currentView = () => (views[location.hash.slice(1)] ? location.hash.slice(1) : "links");
 
 function Panel({ username, onLogout }) {
@@ -373,6 +374,7 @@ function Panel({ username, onLogout }) {
       {view === "links" && <Links call={call} change={change} say={say} />}
       {view === "reports" && <Reports call={call} change={change} say={say} onTotal={setTotal} />}
       {view === "blocklists" && <Blocklists call={call} say={say} onChange={recount} />}
+      {view === "settings" && <Settings call={call} say={say} onChange={recount} />}
       <p class={message ? "toast" : "offscreen"} role="status">{message}</p>
     </main>
   );

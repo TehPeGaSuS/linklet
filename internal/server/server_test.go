@@ -100,8 +100,10 @@ func TestBaseURL(t *testing.T) {
 			t.Errorf("%s: %d", own, w.Code)
 		}
 	}
+	st, _ := store.Open(filepath.Join(t.TempDir(), "t.db"))
+	defer st.Close()
 	for _, bad := range []string{"lnk.example", "ftp://lnk.example", "https://lnk.example/sub"} {
-		if _, err := New(nil, nil, fstest.MapFS{"index.html": {}}, bad, nil); err == nil {
+		if _, err := New(st, nil, fstest.MapFS{"index.html": {}}, bad, nil); err == nil {
 			t.Errorf("base_url %q accepted", bad)
 		}
 	}

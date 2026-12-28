@@ -165,3 +165,5 @@ noscript { display: block; max-width: 40rem; margin: 4rem auto; padding: 0 1rem;
   #url { transition: none; }
   .short { animation: none; }
 }
+
+.paused { margin: 0; font-size: 1.25rem; font-weight: 600; white-space: pre-line; overflow-wrap: anywhere; }

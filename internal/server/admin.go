@@ -41,6 +41,8 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/admin/blocklists/update", s.admin(s.updateBlocklists))
 	mux.HandleFunc("POST /api/admin/blocklists/enable", s.admin(s.enableBlocklist))
 	mux.HandleFunc("POST /api/admin/blocklists/rules", s.admin(s.setDomainRule))
+	mux.HandleFunc("GET /api/admin/settings", s.admin(s.getSettings))
+	mux.HandleFunc("POST /api/admin/settings", s.admin(s.saveSettings))
 	mux.HandleFunc("GET /api/admin/links", s.admin(s.listLinks))
 	mux.HandleFunc("POST /api/admin/links", s.admin(func(w http.ResponseWriter, r *http.Request, u store.User) {
 		s.createFor(w, r, u.ID)

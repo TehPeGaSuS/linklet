@@ -108,13 +108,16 @@ func CheckSlug(s string) error {
 	case !slugRE.MatchString(s):
 		return badSlug("Use letters, numbers, - and _, starting with a letter or number.")
 	case reserved[strings.ToLower(s)]:
-		return badSlug("That ending is reserved. Pick another one.")
+		return ErrReserved
 	}
 	return nil
 }
 
 // ErrTaken is returned when a chosen slug already exists.
 var ErrTaken = badSlug("That ending is taken. Pick another one.")
+
+// ErrReserved is returned for a slug visitors cannot have.
+var ErrReserved = badSlug("That ending is reserved. Pick another one.")
 
 // RandomSlug returns a new random slug.
 func RandomSlug() string {
