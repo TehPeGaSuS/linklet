@@ -167,3 +167,31 @@ noscript { display: block; max-width: 40rem; margin: 4rem auto; padding: 0 1rem;
 }
 
 .paused { margin: 0; font-size: 1.25rem; font-weight: 600; white-space: pre-line; overflow-wrap: anywhere; }
+.danger { color: var(--error); }
+.soft { margin: 0; color: var(--soft); }
+
+.qr { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; margin-top: 1.25rem; }
+.qr svg { width: 11rem; border-radius: 0.6rem; }
+.qr div { display: grid; justify-items: start; }
+
+.keep { display: flex; flex-wrap: wrap; align-items: center; column-gap: 1.25rem; margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid color-mix(in srgb, var(--line) 45%, transparent); }
+.keep p { flex: 0 0 100%; margin: 0; color: var(--soft); }
+
+.mine { margin-top: 3rem; }
+.mine h2 { margin: 0; font-size: 1.6rem; font-stretch: 125%; line-height: 1.2; }
+.mine > p { margin: 0.25rem 0 0.75rem; }
+.mine ul { margin: 0; padding: 0; list-style: none; }
+.mine li { display: flex; flex-wrap: wrap; align-items: center; column-gap: 1.5rem; padding: 0.6rem 0; border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+.mine li > div { flex: 1 1 16rem; min-width: 0; }
+.mine li a.stretchy { color: inherit; font-size: 1.1rem; font-weight: 700; font-stretch: 105%; text-decoration-color: var(--pink-press); text-underline-offset: 0.2em; overflow-wrap: anywhere; }
+.mine li p { margin: 0; overflow: hidden; color: var(--soft); text-overflow: ellipsis; white-space: nowrap; }
+.mine-actions { display: flex; column-gap: 1.1rem; }
+
+.own { max-width: none; }
+.own p { margin: 0; }
+.own-link { color: inherit; font-size: clamp(1.4rem, 4vw, 2.25rem); font-weight: 800; font-stretch: 110%; line-height: 1.2; text-decoration-color: var(--pink); text-decoration-thickness: 0.09em; text-underline-offset: 0.16em; overflow-wrap: anywhere; }
+.own-actions { display: flex; flex-wrap: wrap; align-items: center; column-gap: 1.25rem; margin-top: 0.4rem; }
+.own form > label { display: block; margin-bottom: 0.4rem; color: var(--soft); }
+.own-edit { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.own-edit .box { flex: 1 1 16rem; width: auto; min-width: 0; }
+.own p.own-to { margin-bottom: 0.75rem; font-weight: 650; overflow-wrap: anywhere; }

@@ -86,6 +86,9 @@ var migrations = []string{
 		id    INTEGER PRIMARY KEY CHECK (id = 1),
 		value TEXT NOT NULL
 	);`,
+	// Only the hash of the secret in the manage link is kept.
+	`ALTER TABLE links ADD COLUMN manage_hash BLOB;
+	CREATE UNIQUE INDEX links_manage ON links(manage_hash) WHERE manage_hash IS NOT NULL;`,
 }
 
 const (
@@ -136,10 +139,11 @@ func migrate(db *sql.DB) error {
 
 func (s *Store) Close() error { return s.db.Close() }
 
-// Create saves a link. owner is 0 for links made without an account.
-func (s *Store) Create(ctx context.Context, slug, url string, owner int64) error {
-	_, err := s.db.ExecContext(ctx, "INSERT INTO links (slug, url, owner_id, created_at) VALUES (?, ?, NULLIF(?, 0), ?)",
-		slug, url, owner, time.Now().Unix())
+// Create saves a link. owner is 0 for links made without an account, those
+// have the hash of the secret in their manage link instead.
+func (s *Store) Create(ctx context.Context, slug, url string, owner int64, manage []byte) error {
+	_, err := s.db.ExecContext(ctx, "INSERT INTO links (slug, url, owner_id, manage_hash, created_at) VALUES (?, ?, NULLIF(?, 0), ?, ?)",
+		slug, url, owner, manage, time.Now().Unix())
 	var se *sqlite.Error
 	if errors.As(err, &se) && se.Code() == sqlite3.SQLITE_CONSTRAINT_UNIQUE {
 		return ErrExists

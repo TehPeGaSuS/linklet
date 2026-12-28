@@ -4,6 +4,9 @@ import "@fontsource-variable/anybody/standard.css";
 import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
 import "./style.css";
 import { apiWithCaptcha } from "./captcha.js";
+import Manage from "./manage.jsx";
+import { MyLinks, remember } from "./mylinks.jsx";
+import { useQR } from "./qrbutton.jsx";
 import Report from "./report.jsx";
 import { RobotCheck } from "./robot.jsx";
 import { copyText, widthFor } from "./util.js";
@@ -154,13 +157,14 @@ function Form({ onDone }) {
 
 function Result({ link, onAgain }) {
   const [copied, setCopied] = useState("");
+  const [qrButton, qr] = useQR(link.short_url);
   const heading = useRef();
   const short = link.short_url.replace(/^https?:\/\//, "");
   useEffect(() => heading.current.focus(), []);
-  const copy = async () => {
+  const copy = async (text, done) => {
     try {
-      await copyText(link.short_url);
-      setCopied("Copied");
+      await copyText(text);
+      setCopied(done);
     } catch {
       setCopied("Select the link and copy it by hand");
     }
@@ -179,9 +183,16 @@ function Result({ link, onAgain }) {
         Goes to <span class="long stretchy" title={link.url}>{link.url}</span>
       </p>
       <div class="controls result-controls">
-        <button class="main-button" type="button" onClick={copy}>Copy link</button>
+        <button class="main-button" type="button" onClick={() => copy(link.short_url, "Copied")}>Copy link</button>
+        {qrButton}
         <button class="quiet-button" type="button" onClick={onAgain}>Shorten another</button>
         <span class="copied" role="status">{copied}</span>
+      </div>
+      {qr}
+      <div class="keep">
+        <p>Save the manage link if you may want to change or delete this link later. Anyone who has it can do that, so keep it to yourself.</p>
+        <button class="quiet-button" type="button" onClick={() => copy(link.manage_url, "Manage link copied")}>Copy manage link</button>
+        <a class="quiet-button" href={link.manage_url}>Manage</a>
       </div>
     </section>
   );
@@ -196,8 +207,12 @@ function Home() {
         <span class="stretchy h-long">Long link in,</span>
         <span class="stretchy h-short">short link out.</span>
       </h1>
-      {paused ? <p class="panel paused">{paused}</p> : link ? <Result link={link} onAgain={() => setLink(null)} /> : <Form onDone={setLink} />}
+      {paused ? <p class="panel paused">{paused}</p> : link ? <Result link={link} onAgain={() => setLink(null)} /> : <Form onDone={(made) => {
+        remember(made);
+        setLink(made);
+      }} />}
       {!paused && <p class="note">No account needed.</p>}
+      <MyLinks />
     </main>
   );
 }
@@ -258,6 +273,8 @@ function Page() {
       return <Notice title="Deleted.">This link was deleted and won't come back.</Notice>;
     case "report":
       return <Report />;
+    case "manage":
+      return <Manage />;
     case "warning":
       return <Warning />;
     case "missing":

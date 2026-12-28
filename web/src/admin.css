@@ -18,7 +18,6 @@
 
 .bulk { display: flex; flex-wrap: wrap; align-items: center; column-gap: 1.25rem; min-height: 2.75rem; margin-top: 1rem; }
 .bulk label { display: flex; align-items: center; gap: 0.9rem; color: var(--soft); cursor: pointer; }
-.danger { color: var(--error); }
 
 .rows { list-style: none; margin: 0; padding: 0; }
 .row { display: flex; align-items: center; gap: 0.9rem; padding: 0.75rem 0; border-top: 1px solid color-mix(in srgb, var(--line) 45%, transparent); }

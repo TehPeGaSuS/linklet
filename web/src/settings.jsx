@@ -24,6 +24,18 @@ export default function Settings({ call, say, onChange }) {
   }, []);
   if (!saved) return null;
 
+  // Works at once: in a spam wave nobody should have to look for a button.
+  const pause = async (e) => {
+    const on = e.target.checked;
+    setPaused(on);
+    try {
+      await call("/api/admin/settings", { paused: on });
+      say(on ? "Visitors can't make links now" : "Visitors can make links again");
+    } catch (err) {
+      setPaused(!on);
+      say(err.error);
+    }
+  };
   const problem = (field) => (failed?.field === field ? failed.error : null);
   const submit = async (e) => {
     e.preventDefault();
@@ -33,7 +45,6 @@ export default function Settings({ call, say, onChange }) {
     setFailed(null);
     try {
       const out = await call("/api/admin/settings", {
-        paused,
         pause_message: form.pause_message.value,
         links_per_hour: amount("links_per_hour"),
         links_per_day: amount("links_per_day"),
@@ -57,10 +68,10 @@ export default function Settings({ call, say, onChange }) {
       <section class="panel wide">
         <h2 class="stretchy">New links from visitors</h2>
         <label class="switch">
-          <input type="checkbox" checked={paused} onChange={(e) => setPaused(e.target.checked)} />
+          <input type="checkbox" checked={paused} onChange={pause} />
           <strong>Pause</strong>
         </label>
-        <p>Links that already exist keep working, and you can still make links here.</p>
+        <p>Works as soon as you tick it. Links that already exist keep working, and you can still make links here.</p>
         <div>
           <label for="pause_message">Message on the front page while paused, empty for the standard one</label>
           <textarea id="pause_message" class="box" name="pause_message" rows="2" maxLength={500} defaultValue={saved.pause_message} aria-describedby="pause_message-error" />

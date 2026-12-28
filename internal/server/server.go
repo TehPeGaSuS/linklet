@@ -4,6 +4,7 @@ package server
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -94,6 +95,13 @@ func New(st *store.Store, lists *blocklist.Manager, dist fs.FS, baseURL string, 
 	mux.HandleFunc("GET /api/captcha", s.getCaptcha)
 	mux.HandleFunc("GET /report", func(w http.ResponseWriter, r *http.Request) { s.page(w, http.StatusOK, "report") })
 	mux.HandleFunc("POST /api/reports", s.report)
+	mux.HandleFunc("GET /manage", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Robots-Tag", "noindex")
+		s.page(w, http.StatusOK, "manage")
+	})
+	mux.HandleFunc("POST /api/manage", s.own(s.showOwn))
+	mux.HandleFunc("POST /api/manage/destination", s.own(s.changeOwn))
+	mux.HandleFunc("POST /api/manage/delete", s.own(s.deleteOwn))
 	files := http.FileServerFS(dist)
 	mux.HandleFunc("GET /assets/{file}", func(w http.ResponseWriter, r *http.Request) {
 		if _, err := fs.Stat(dist, "assets/"+r.PathValue("file")); err != nil {
@@ -222,7 +230,13 @@ func (s *Server) createFor(w http.ResponseWriter, r *http.Request, owner int64) 
 			return
 		}
 	}
-	slug, err = s.save(r, slug, dest, owner)
+	var token string
+	var manage []byte
+	if owner == 0 {
+		token = rand.Text()
+		manage = hashToken(token)
+	}
+	slug, err = s.save(r, slug, dest, owner, manage)
 	switch {
 	case err == links.ErrTaken:
 		undo()
@@ -232,7 +246,11 @@ func (s *Server) createFor(w http.ResponseWriter, r *http.Request, owner int64) 
 		log.Printf("create link: %v", err)
 		fail(w, http.StatusInternalServerError, "", "The link could not be saved. Try again in a moment.")
 	default:
-		reply(w, http.StatusCreated, map[string]string{"slug": slug, "short_url": s.base(r) + "/" + slug, "url": dest})
+		out := map[string]string{"slug": slug, "short_url": s.base(r) + "/" + slug, "url": dest}
+		if token != "" {
+			out["manage_url"] = s.manageURL(r, token)
+		}
+		reply(w, http.StatusCreated, out)
 	}
 }
 
@@ -249,9 +267,9 @@ func (s *Server) destination(r *http.Request, raw string) (string, error) {
 }
 
 // save stores the link under slug, or under a random one if slug is empty.
-func (s *Server) save(r *http.Request, slug, dest string, owner int64) (string, error) {
+func (s *Server) save(r *http.Request, slug, dest string, owner int64, manage []byte) (string, error) {
 	if slug != "" {
-		err := s.store.Create(r.Context(), slug, dest, owner)
+		err := s.store.Create(r.Context(), slug, dest, owner, manage)
 		if errors.Is(err, store.ErrExists) {
 			err = links.ErrTaken
 		}
@@ -262,7 +280,7 @@ func (s *Server) save(r *http.Request, slug, dest string, owner int64) (string, 
 		if s.settings.Load().isReserved(slug) {
 			continue
 		}
-		if err := s.store.Create(r.Context(), slug, dest, owner); !errors.Is(err, store.ErrExists) {
+		if err := s.store.Create(r.Context(), slug, dest, owner, manage); !errors.Is(err, store.ErrExists) {
 			return slug, err
 		}
 	}

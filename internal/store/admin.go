@@ -139,7 +139,7 @@ func (s *Store) Enable(ctx context.Context, ids []int64) error {
 
 // Delete forgets everything about the links except that the slugs are taken.
 func (s *Store) Delete(ctx context.Context, ids []int64) error {
-	return s.each(ctx, ids, "UPDATE links SET url = '', flag = 0, owner_id = NULL, disabled_at = NULL, deleted_at = unixepoch() WHERE id = ? AND deleted_at IS NULL", dropReports)
+	return s.each(ctx, ids, "UPDATE links SET url = '', flag = 0, manage_hash = NULL, owner_id = NULL, disabled_at = NULL, deleted_at = unixepoch() WHERE id = ? AND deleted_at IS NULL", dropReports)
 }
 
 // each runs the queries for every ID, or for none if one fails.
