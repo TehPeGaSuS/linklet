@@ -149,14 +149,16 @@ function Form({ onDone }) {
           </div>
           <div class="life">
             <label for="life">How long it works</label>
+            <div class="pick">
             <select id="life" class="box" value={expires} onChange={(e) => setExpires(e.target.value)}>
-              <option value="">{Number(document.documentElement.dataset.expire) > 0 ? "While people use it" : "For good"}</option>
-              <option value="1h">1 hour</option>
-              <option value="1d">1 day</option>
-              <option value="1w">1 week</option>
-              <option value="30d">30 days</option>
-              <option value="90d">90 days</option>
-            </select>
+                <option value="">{Number(document.documentElement.dataset.expire) > 0 ? "While people use it" : "For good"}</option>
+                <option value="1h">1 hour</option>
+                <option value="1d">1 day</option>
+                <option value="1w">1 week</option>
+                <option value="30d">30 days</option>
+                <option value="90d">90 days</option>
+              </select>
+          </div>
           </div>
         </div>
         <RobotCheck checked={human} error={errorFor("captcha")} onChange={(on) => {
