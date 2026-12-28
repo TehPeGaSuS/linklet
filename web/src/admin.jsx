@@ -416,14 +416,6 @@ export default function Admin() {
       },
     );
   }, []);
-  useEffect(() => {
-    if (!username) return;
-    try {
-      localStorage.setItem("admin", "yes"); // shows the button on the other pages
-    } catch {
-      // Then there is no button.
-    }
-  }, [username]);
   if (username === null) return null;
   if (!username) return <Login notice={notice} onLogin={setUsername} />;
   return <Panel username={username} onLogout={(why) => {

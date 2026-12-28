@@ -369,16 +369,6 @@ function decodeSafely(text) {
   }
 }
 
-// Whether somebody has logged in to the panel with this browser. It only
-// decides whether to show the button, the panel itself asks for the login.
-function isAdmin() {
-  try {
-    return localStorage.getItem("admin") === "yes" && document.documentElement.dataset.page !== "admin";
-  } catch {
-    return false;
-  }
-}
-
 function App() {
   const [theme, toggle] = useTheme();
   return (
@@ -386,7 +376,7 @@ function App() {
       <header>
         <a class="wordmark stretchy" href="/">Linklet</a>
         <nav class="top">
-          {isAdmin() && <a class="quiet-button small" href="/admin">Admin panel</a>}
+          {document.documentElement.dataset.page !== "admin" && <a class="quiet-button small" href="/admin">Admin panel</a>}
           <button class="quiet-button small" type="button" onClick={toggle}>
             {theme === "dark" ? "Light theme" : "Dark theme"}
           </button>
