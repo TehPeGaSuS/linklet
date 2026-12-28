@@ -91,3 +91,14 @@ block or allow domains of your own.
 
 `make test` runs the tests. For front end work, keep `./linklet` running and use
 `npm run dev` in `web/`.
+
+## Licence
+
+Copyright (C) 2026 TehPeGaSuS
+
+Linklet is free software under the
+[GNU Affero General Public License, version 3](LICENSE) only. If you run a
+changed version that others can use, you must offer them its source code.
+
+The fonts, Anybody and Atkinson Hyperlegible Next, are under the SIL Open Font
+License 1.1. Other parts that are built in keep their own licences.

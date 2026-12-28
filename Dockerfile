@@ -16,6 +16,7 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /linklet ./cmd/linklet
 
 # Only the program, and the certificates to download the blocklists.
 FROM scratch
+LABEL org.opencontainers.image.licenses="AGPL-3.0-only"
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=build /linklet /linklet
 # config.toml and linklet.db are looked for here.
