@@ -1,0 +1,53 @@
+.admin-title { margin: 2.5rem 0 1.25rem; font-size: clamp(2rem, 5vw, 3.25rem); font-stretch: 150%; }
+.admin-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; column-gap: 2rem; }
+.who { display: flex; flex-wrap: wrap; align-items: center; column-gap: 1rem; margin: 0 0 1.25rem; font-weight: 600; }
+
+.box { width: 100%; min-height: 3.25rem; padding: 0.7rem 0.9rem; border: 2px solid var(--line); border-radius: 0.6rem; background: none; }
+.box:focus { outline: none; border-color: var(--pink-press); }
+.box::placeholder { color: var(--soft); opacity: 1; }
+
+.login { max-width: 26rem; }
+.login label { display: block; margin-bottom: 0.4rem; color: var(--soft); }
+.login .box { margin-bottom: 1.1rem; }
+.login .error { margin: 0 0 1.1rem; }
+
+.tools { display: flex; flex-wrap: wrap; gap: 1rem; }
+.tools .box { flex: 1 1 16rem; width: auto; min-width: 0; }
+.new-link { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1rem; }
+.new-link > div { flex: 2 1 18rem; min-width: 0; }
+.new-link > div + div { flex: 1 1 14rem; }
+.new-link label { display: block; margin-bottom: 0.4rem; color: var(--soft); }
+.new-link .error { flex-basis: 100%; margin: 0; }
+
+input[type="checkbox"] { width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--pink); flex: none; }
+.bulk { display: flex; flex-wrap: wrap; align-items: center; column-gap: 1.25rem; min-height: 2.75rem; margin-top: 1rem; }
+.bulk label { display: flex; align-items: center; gap: 0.9rem; color: var(--soft); cursor: pointer; }
+.danger { color: var(--error); }
+
+.rows { list-style: none; margin: 0; padding: 0; }
+.row { display: flex; align-items: center; gap: 0.9rem; padding: 0.75rem 0; border-top: 1px solid color-mix(in srgb, var(--line) 45%, transparent); }
+.row-main { flex: 1; min-width: 0; }
+.row p { margin: 0; }
+.row-top { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.9rem; }
+.slug { color: inherit; font-size: 1.2rem; font-weight: 700; font-stretch: 115%; text-decoration-color: var(--pink); text-decoration-thickness: 2px; text-underline-offset: 0.2em; overflow-wrap: anywhere; }
+.row-top time { color: var(--soft); }
+.dest { overflow: hidden; color: var(--soft); text-overflow: ellipsis; white-space: nowrap; }
+.off .slug, .off .dest { text-decoration-line: line-through; }
+.state { padding: 0 0.5rem; border-radius: 0.3rem; background: var(--ink); color: var(--panel); font-weight: 600; }
+.row-actions { display: flex; column-gap: 0.9rem; }
+.edit { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.9rem; margin-top: 0.4rem; }
+.edit .box { flex: 1 1 14rem; width: auto; min-width: 0; min-height: 2.75rem; padding-block: 0.4rem; }
+.edit .error { flex-basis: 100%; }
+.empty { margin: 1.5rem 0 0.25rem; }
+
+.toast { position: fixed; pointer-events: none; left: 50%; bottom: 1.5rem; translate: -50%; z-index: 1; width: max-content; max-width: calc(100vw - 2rem); margin: 0; padding: 0.75rem 1.25rem; border-radius: 0.6rem; background: var(--ink); color: var(--panel); font-weight: 600; overflow-wrap: anywhere; }
+
+dialog.panel { max-width: min(32rem, calc(100vw - 2rem)); border: 0; color: var(--ink); }
+dialog::backdrop { background: rgb(4 25 19 / 0.65); }
+dialog h2 { margin: 0 0 0.75rem; font-size: 1.6rem; font-stretch: 120%; line-height: 1.2; overflow-wrap: anywhere; }
+.dialog-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem; margin-top: 1.5rem; }
+
+@media (max-width: 48rem) {
+  .row { flex-wrap: wrap; }
+  .row-actions { flex-basis: 100%; padding-left: 2.15rem; column-gap: 1.25rem; }
+}

@@ -7,3 +7,7 @@ base_url = ""
 
 # SQLite database file, created if missing.
 database = "linklet.db"
+
+# Reverse proxies whose X-Forwarded-For header is believed, as addresses or
+# networks. Used to slow down wrong logins per visitor instead of for everyone.
+trusted_proxies = ["127.0.0.1", "::1"]

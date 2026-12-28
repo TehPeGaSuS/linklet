@@ -3,9 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import "@fontsource-variable/anybody/standard.css";
 import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
 import "./style.css";
-
-// The longer the text, the narrower the letters: 150% wide down to 50%.
-const widthFor = (text, start, step) => Math.round(Math.max(50, Math.min(150, 150 - (text.length - start) * step)));
+import { api, copyText, widthFor } from "./util.js";
 
 const storedTheme = () => {
   try {
@@ -38,35 +36,6 @@ function useTheme() {
   return [theme, toggle];
 }
 
-async function copyText(text) {
-  if (navigator.clipboard) return navigator.clipboard.writeText(text);
-  // Plain http on another machine has no clipboard API.
-  const area = document.createElement("textarea");
-  area.value = text;
-  area.className = "offscreen";
-  document.body.append(area);
-  area.select();
-  const ok = document.execCommand("copy");
-  area.remove();
-  if (!ok) throw new Error("copy failed");
-}
-
-async function createLink(url, slug) {
-  let res, body;
-  try {
-    res = await fetch("/api/links", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url, slug }),
-    });
-    body = await res.json();
-  } catch {
-    throw { field: "", error: "Linklet can't be reached. Check your connection and try again." };
-  }
-  if (!res.ok) throw body;
-  return body;
-}
-
 function Form({ onDone }) {
   const [url, setURL] = useState("");
   const [slug, setSlug] = useState("");
@@ -97,7 +66,7 @@ function Form({ onDone }) {
     setBusy(true);
     setProblem(null);
     try {
-      onDone(await createLink(url, slug));
+      onDone(await api("/api/links", { url, slug }));
     } catch (err) {
       setProblem(err);
       setBusy(false);
@@ -219,18 +188,47 @@ function Home() {
   );
 }
 
-function Missing() {
+function Notice({ title, children }) {
   return (
     <main>
       <h1>
-        <span class="stretchy h-long">Nothing here.</span>
+        <span class="stretchy h-long">{title}</span>
       </h1>
-      <p class="missing">
-        No link ends in <strong>{decodeSafely(location.pathname.slice(1))}</strong>. Check it for typos, or ask whoever sent it to you.
-      </p>
+      <p class="missing">{children}</p>
       <a class="main-button" href="/">Make a short link</a>
     </main>
   );
+}
+
+function Page() {
+  // The server says which page this is, see Server.page.
+  switch (document.documentElement.dataset.page) {
+    case "admin":
+      return <AdminPage />;
+    case "disabled":
+      return <Notice title="Turned off.">This link was turned off, so it doesn't lead anywhere right now.</Notice>;
+    case "deleted":
+      return <Notice title="Deleted.">This link was deleted and won't come back.</Notice>;
+    case "missing":
+      return (
+        <Notice title="Nothing here.">
+          No link ends in <strong>{decodeSafely(location.pathname.slice(1))}</strong>. Check it for typos, or ask whoever sent it to you.
+        </Notice>
+      );
+    default:
+      return <Home />;
+  }
+}
+
+// Visitors don't download the panel.
+function AdminPage() {
+  const [Admin, setAdmin] = useState(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    import("./admin.jsx").then((m) => setAdmin(() => m.default), () => setFailed(true));
+  }, []);
+  if (failed) return <p class="error" role="alert">The panel could not be loaded. Reload the page to try again.</p>;
+  return Admin && <Admin />;
 }
 
 function decodeSafely(text) {
@@ -251,7 +249,7 @@ function App() {
           {theme === "dark" ? "Light theme" : "Dark theme"}
         </button>
       </header>
-      {location.pathname === "/" ? <Home /> : <Missing />}
+      <Page />
     </>
   );
 }

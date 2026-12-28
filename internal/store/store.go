@@ -16,6 +16,8 @@ import (
 var (
 	ErrNotFound = errors.New("link not found")
 	ErrExists   = errors.New("slug already exists")
+	ErrDisabled = errors.New("link is disabled")
+	ErrDeleted  = errors.New("link was deleted")
 )
 
 // Each entry moves the database one version up. Only ever add to the end.
@@ -36,13 +38,24 @@ var migrations = []string{
 		created_at INTEGER NOT NULL
 	);
 	CREATE INDEX links_owner ON links(owner_id);`,
+	// A deleted link keeps its row, without the destination, so that nobody
+	// can take over a slug that is still posted somewhere.
+	`ALTER TABLE users ADD COLUMN password_hash TEXT NOT NULL DEFAULT '';
+	ALTER TABLE links ADD COLUMN disabled_at INTEGER;
+	ALTER TABLE links ADD COLUMN deleted_at INTEGER;
+	CREATE TABLE sessions (
+		token_hash BLOB PRIMARY KEY,
+		user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		expires_at INTEGER NOT NULL
+	);
+	CREATE INDEX sessions_user ON sessions(user_id);`,
 }
 
 type Store struct{ db *sql.DB }
 
 func Open(path string) (*Store, error) {
 	dsn := "file:" + (&url.URL{Path: path}).EscapedPath() +
-		"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=foreign_keys(1)&_txlock=immediate"
+		"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=foreign_keys(1)&_pragma=secure_delete(1)&_txlock=immediate"
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, err
@@ -80,10 +93,10 @@ func migrate(db *sql.DB) error {
 
 func (s *Store) Close() error { return s.db.Close() }
 
-// Create saves a link made without an account.
-func (s *Store) Create(ctx context.Context, slug, url string) error {
-	_, err := s.db.ExecContext(ctx, "INSERT INTO links (slug, url, created_at) VALUES (?, ?, ?)",
-		slug, url, time.Now().Unix())
+// Create saves a link. owner is 0 for links made without an account.
+func (s *Store) Create(ctx context.Context, slug, url string, owner int64) error {
+	_, err := s.db.ExecContext(ctx, "INSERT INTO links (slug, url, owner_id, created_at) VALUES (?, ?, NULLIF(?, 0), ?)",
+		slug, url, owner, time.Now().Unix())
 	var se *sqlite.Error
 	if errors.As(err, &se) && se.Code() == sqlite3.SQLITE_CONSTRAINT_UNIQUE {
 		return ErrExists
@@ -94,9 +107,18 @@ func (s *Store) Create(ctx context.Context, slug, url string) error {
 // Destination returns where a slug points to.
 func (s *Store) Destination(ctx context.Context, slug string) (string, error) {
 	var u string
-	err := s.db.QueryRowContext(ctx, "SELECT url FROM links WHERE slug = ?", slug).Scan(&u)
-	if errors.Is(err, sql.ErrNoRows) {
+	var disabled, deleted bool
+	err := s.db.QueryRowContext(ctx, "SELECT url, disabled_at IS NOT NULL, deleted_at IS NOT NULL FROM links WHERE slug = ?", slug).
+		Scan(&u, &disabled, &deleted)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
 		return "", ErrNotFound
+	case err != nil:
+		return "", err
+	case deleted:
+		return "", ErrDeleted
+	case disabled:
+		return "", ErrDisabled
 	}
-	return u, err
+	return u, nil
 }

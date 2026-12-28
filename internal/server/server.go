@@ -2,13 +2,16 @@
 package server
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log"
 	"mime"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strings"
 
@@ -24,24 +27,40 @@ type Server struct {
 	index   []byte
 	baseURL string // without a trailing slash, may be empty
 	host    string // host name of baseURL
+	proxies []netip.Prefix
+	logins  *throttle
+	hashing chan struct{} // limits how many passwords are checked at once
 }
 
 // New returns the handler for the whole site. dist is the built front end.
-func New(st *store.Store, dist fs.FS, baseURL string) (http.Handler, error) {
-	s := &Server{store: st, dist: dist, baseURL: strings.TrimRight(baseURL, "/")}
+func New(st *store.Store, dist fs.FS, baseURL string, trustedProxies []string) (http.Handler, error) {
+	s := &Server{store: st, dist: dist, baseURL: strings.TrimRight(baseURL, "/"),
+		logins: newThrottle(), hashing: make(chan struct{}, 2)}
+	for _, p := range trustedProxies {
+		prefix, err := parsePrefix(p)
+		if err != nil {
+			return nil, fmt.Errorf("trusted_proxies: %q is not an address or network", p)
+		}
+		s.proxies = append(s.proxies, prefix)
+	}
+	cross := http.NewCrossOriginProtection()
 	if baseURL != "" {
 		u, err := url.Parse(s.baseURL)
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.Path != "" || u.RawQuery != "" {
 			return nil, errors.New(`base_url must look like "https://example.com"`)
 		}
 		s.host = u.Hostname()
+		if err := cross.AddTrustedOrigin(u.Scheme + "://" + u.Host); err != nil {
+			return nil, fmt.Errorf("base_url: %w", err)
+		}
 	}
 	var err error
 	if s.index, err = fs.ReadFile(dist, "index.html"); err != nil {
 		return nil, errors.New("the front end is not built, run make web first")
 	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) { s.page(w, http.StatusOK) })
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) { s.page(w, http.StatusOK, "home") })
+	s.adminRoutes(mux)
 	mux.HandleFunc("GET /{slug}", s.follow)
 	mux.HandleFunc("GET /", s.notFound)
 	mux.HandleFunc("POST /api/links", s.create)
@@ -55,7 +74,7 @@ func New(st *store.Store, dist fs.FS, baseURL string) (http.Handler, error) {
 		files.ServeHTTP(w, r)
 	})
 	mux.Handle("GET /favicon.svg", files)
-	return headers(mux), nil
+	return headers(cross.Handler(mux)), nil
 }
 
 func headers(next http.Handler) http.Handler {
@@ -67,22 +86,31 @@ func headers(next http.Handler) http.Handler {
 	})
 }
 
-func (s *Server) page(w http.ResponseWriter, status int) {
+// page sends the front end and tells it which page to show.
+func (s *Server) page(w http.ResponseWriter, status int, name string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.WriteHeader(status)
-	w.Write(s.index)
+	w.Write(bytes.Replace(s.index, []byte("<html "), []byte(`<html data-page="`+name+`" `), 1))
 }
 
-func (s *Server) notFound(w http.ResponseWriter, r *http.Request) { s.page(w, http.StatusNotFound) }
+func (s *Server) notFound(w http.ResponseWriter, r *http.Request) {
+	s.page(w, http.StatusNotFound, "missing")
+}
 
 func (s *Server) follow(w http.ResponseWriter, r *http.Request) {
 	dest, err := s.store.Destination(r.Context(), r.PathValue("slug"))
-	if errors.Is(err, store.ErrNotFound) {
+	switch {
+	case errors.Is(err, store.ErrNotFound):
 		s.notFound(w, r)
 		return
-	}
-	if err != nil {
+	case errors.Is(err, store.ErrDisabled):
+		s.page(w, http.StatusGone, "disabled")
+		return
+	case errors.Is(err, store.ErrDeleted):
+		s.page(w, http.StatusGone, "deleted")
+		return
+	case err != nil:
 		log.Printf("look up link: %v", err)
 		http.Error(w, "Something went wrong here. Try again in a moment.", http.StatusInternalServerError)
 		return
@@ -92,21 +120,31 @@ func (s *Server) follow(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, dest, http.StatusFound)
 }
 
-func (s *Server) create(w http.ResponseWriter, r *http.Request) {
+// read decodes a JSON request into v. On failure it answers and returns false.
+func read(w http.ResponseWriter, r *http.Request, v any) bool {
 	// Other sites cannot send JSON here without asking first, so this also
-	// stops them from making links in a visitor's name.
+	// stops them from acting in a visitor's name.
 	if t, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); t != "application/json" {
-		fail(w, http.StatusUnsupportedMediaType, "", "Send the link as JSON.")
-		return
+		fail(w, http.StatusUnsupportedMediaType, "", "Send the request as JSON.")
+		return false
 	}
-	var in struct{ URL, Slug string }
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody)).Decode(&in); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody)).Decode(v); err != nil {
 		var tooBig *http.MaxBytesError
 		if errors.As(err, &tooBig) {
-			fail(w, http.StatusRequestEntityTooLarge, "url", "That link is too long. The limit is 8192 characters.")
-			return
+			fail(w, http.StatusRequestEntityTooLarge, "url", "That is too long. The limit for a link is 8192 characters.")
+		} else {
+			fail(w, http.StatusBadRequest, "", "That request could not be read.")
 		}
-		fail(w, http.StatusBadRequest, "", "That request could not be read.")
+		return false
+	}
+	return true
+}
+
+func (s *Server) create(w http.ResponseWriter, r *http.Request) { s.createFor(w, r, 0) }
+
+func (s *Server) createFor(w http.ResponseWriter, r *http.Request, owner int64) {
+	var in struct{ URL, Slug string }
+	if !read(w, r, &in) {
 		return
 	}
 	dest, err := links.CleanURL(in.URL, s.host, hostname(r.Host))
@@ -115,7 +153,7 @@ func (s *Server) create(w http.ResponseWriter, r *http.Request) {
 		err = links.CheckSlug(slug)
 	}
 	if err == nil {
-		slug, err = s.save(r, slug, dest)
+		slug, err = s.save(r, slug, dest, owner)
 	}
 	var le *links.Error
 	switch {
@@ -132,9 +170,9 @@ func (s *Server) create(w http.ResponseWriter, r *http.Request) {
 }
 
 // save stores the link under slug, or under a random one if slug is empty.
-func (s *Server) save(r *http.Request, slug, dest string) (string, error) {
+func (s *Server) save(r *http.Request, slug, dest string, owner int64) (string, error) {
 	if slug != "" {
-		err := s.store.Create(r.Context(), slug, dest)
+		err := s.store.Create(r.Context(), slug, dest, owner)
 		if errors.Is(err, store.ErrExists) {
 			err = links.ErrTaken
 		}
@@ -142,7 +180,7 @@ func (s *Server) save(r *http.Request, slug, dest string) (string, error) {
 	}
 	for range 10 {
 		slug = links.RandomSlug()
-		if err := s.store.Create(r.Context(), slug, dest); !errors.Is(err, store.ErrExists) {
+		if err := s.store.Create(r.Context(), slug, dest, owner); !errors.Is(err, store.ErrExists) {
 			return slug, err
 		}
 	}

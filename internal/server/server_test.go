@@ -12,7 +12,7 @@ import (
 	"linklet/internal/store"
 )
 
-func newSite(t *testing.T, base string) http.Handler {
+func newSite(t *testing.T, base string) (http.Handler, *store.Store) {
 	t.Helper()
 	st, err := store.Open(filepath.Join(t.TempDir(), "t.db"))
 	if err != nil {
@@ -20,14 +20,14 @@ func newSite(t *testing.T, base string) http.Handler {
 	}
 	t.Cleanup(func() { st.Close() })
 	h, err := New(st, fstest.MapFS{
-		"index.html":    {Data: []byte("<title>Linklet</title>")},
+		"index.html":    {Data: []byte("<html lang=en>")},
 		"assets/app.js": {Data: []byte("1")},
 		"favicon.svg":   {Data: []byte("<svg/>")},
-	}, base)
+	}, base, []string{"127.0.0.1"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return h
+	return h, st
 }
 
 func do(h http.Handler, method, path, body string) *httptest.ResponseRecorder {
@@ -40,7 +40,7 @@ func do(h http.Handler, method, path, body string) *httptest.ResponseRecorder {
 }
 
 func TestCreateAndFollow(t *testing.T) {
-	h := newSite(t, "")
+	h, _ := newSite(t, "")
 	w := do(h, "POST", "/api/links", `{"url":"example.com/a?b=c"}`)
 	var out map[string]string
 	json.Unmarshal(w.Body.Bytes(), &out)
@@ -59,7 +59,7 @@ func TestCreateAndFollow(t *testing.T) {
 }
 
 func TestBaseURL(t *testing.T) {
-	h := newSite(t, "https://lnk.example/")
+	h, _ := newSite(t, "https://lnk.example/")
 	if w := do(h, "POST", "/api/links", `{"url":"https://example.com","slug":"abc"}`); !strings.Contains(w.Body.String(), `"https://lnk.example/abc"`) {
 		t.Fatal(w.Body)
 	}
@@ -69,14 +69,14 @@ func TestBaseURL(t *testing.T) {
 		}
 	}
 	for _, bad := range []string{"lnk.example", "ftp://lnk.example", "https://lnk.example/sub"} {
-		if _, err := New(nil, fstest.MapFS{"index.html": {}}, bad); err == nil {
+		if _, err := New(nil, fstest.MapFS{"index.html": {}}, bad, nil); err == nil {
 			t.Errorf("base_url %q accepted", bad)
 		}
 	}
 }
 
 func TestRefused(t *testing.T) {
-	h := newSite(t, "")
+	h, _ := newSite(t, "")
 	do(h, "POST", "/api/links", `{"url":"https://example.com","slug":"Taken"}`)
 	for body, want := range map[string]struct {
 		code  int
@@ -107,7 +107,7 @@ func TestRefused(t *testing.T) {
 }
 
 func TestPages(t *testing.T) {
-	h := newSite(t, "")
+	h, _ := newSite(t, "")
 	for path, code := range map[string]int{"/": 200, "/nothing": 404, "/a/b/c": 404, "/assets/app.js": 200,
 		"/assets/": 404, "/assets/nope.js": 404, "/favicon.svg": 200, "/index.html": 404} {
 		w := do(h, "GET", path, "")
