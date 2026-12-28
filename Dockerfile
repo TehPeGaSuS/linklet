@@ -15,7 +15,9 @@ RUN go mod download
 COPY cmd/ cmd/
 COPY internal/ internal/
 COPY --from=web /src/internal/web/dist/ internal/web/dist/
-RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /linklet ./cmd/linklet
+# Down here, so that a new version does not download everything again.
+ARG VERSION=dev
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w -X linklet/internal/server.Version=$VERSION" -o /linklet ./cmd/linklet
 
 # Only the program, and the certificates to download the blocklists.
 FROM scratch

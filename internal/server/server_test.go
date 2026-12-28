@@ -151,3 +151,10 @@ func TestPages(t *testing.T) {
 		}
 	}
 }
+
+func TestVersion(t *testing.T) {
+	h, _ := newSite(t, "")
+	if b := do(h, "GET", "/", "").Body.String(); !strings.Contains(b, `data-version="dev"`) {
+		t.Error("no version on the front page:", b)
+	}
+}

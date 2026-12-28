@@ -70,11 +70,16 @@ func main() {
 	flag.Usage = func() {
 		fmt.Fprint(flag.CommandLine.Output(), "Usage:\n"+
 			"  linklet [-config file]                   run the site\n"+
-			"  linklet [-config file] admin <username>  create an admin, or set a new password\n")
+			"  linklet [-config file] admin <username>  create an admin, or set a new password\n"+
+			"  linklet version                          show the version\n")
 	}
 	flag.Parse()
 	if err := setTimeZone(os.Getenv("TZ")); err != nil {
 		log.Fatal(err)
+	}
+	if flag.NArg() == 1 && flag.Arg(0) == "version" {
+		fmt.Println("Linklet", server.Version)
+		return
 	}
 	required := false
 	flag.Visit(func(f *flag.Flag) { required = required || f.Name == "config" })

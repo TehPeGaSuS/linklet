@@ -310,7 +310,7 @@ function Warning() {
 const SOURCE = "https://github.com/TehPeGaSuS/linklet";
 
 function Footer() {
-  const page = document.documentElement.dataset.page;
+  const { page, version = "" } = document.documentElement.dataset;
   if (["admin", "report", "preview", "privacy"].includes(page)) return null;
   const link = page === "warning" ? `?link=${encodeURIComponent(location.pathname.slice(1))}` : "";
   return (
@@ -319,6 +319,7 @@ function Footer() {
       {page === "home" && <a class="text-link" href="/api">API</a>}
       {page === "home" && <a class="text-link" href="/privacy">Privacy</a>}
       {page === "home" && <a class="text-link" href={SOURCE}>Source code</a>}
+      {page === "home" && <span class="version">Linklet {/^\d+\./.test(version) ? `v${version}` : version}</span>}
     </footer>
   );
 }

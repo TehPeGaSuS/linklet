@@ -32,6 +32,9 @@ const (
 	linksPerDay  = 60
 )
 
+// Version is set when a release is built, see the Makefile and Dockerfile.
+var Version = "dev"
+
 type Server struct {
 	handler http.Handler
 	store   *store.Store
@@ -91,10 +94,10 @@ func New(st *store.Store, lists *blocklist.Manager, counter *clicks.Counter, dis
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		set := s.settings.Load()
 		if text := set.pausedText(); text != "" {
-			s.page(w, http.StatusOK, "home", "paused", text)
+			s.page(w, http.StatusOK, "home", "version", Version, "paused", text)
 			return
 		}
-		s.page(w, http.StatusOK, "home", "expire", strconv.Itoa(set.ExpireDays))
+		s.page(w, http.StatusOK, "home", "version", Version, "expire", strconv.Itoa(set.ExpireDays))
 	})
 	s.adminRoutes(mux)
 	mux.HandleFunc("GET /{slug}", s.follow)

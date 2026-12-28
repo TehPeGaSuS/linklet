@@ -162,7 +162,9 @@ textarea.box { display: block; resize: vertical; }
 .warned-label { margin: 0; color: var(--soft); }
 .warned-to { max-height: 9rem; margin: 0.25rem 0 0; overflow: auto; font-size: 1.25rem; font-weight: 650; overflow-wrap: anywhere; }
 
-footer { display: flex; flex-wrap: wrap; gap: 1.5rem; margin-top: 3rem; }
+.version { color: var(--soft); }
+.version::before { content: "·"; margin: 0 0.6rem 0 -0.6rem; }
+footer { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin-top: 3rem; }
 noscript { display: block; max-width: 40rem; margin: 4rem auto; padding: 0 1rem; }
 
 /* The script measures the box here, which a moving width would upset. */

@@ -63,6 +63,7 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           push: ${{ github.ref_type == 'tag' }}
+          build-args: VERSION=${{ github.ref_type == 'tag' && steps.meta.outputs.version || 'dev' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
