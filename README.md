@@ -22,12 +22,12 @@ You need Docker with the compose plugin, and a web server for HTTPS. The
 site is at `127.0.0.1:8090` only, so nobody reaches it from outside
 except through your web server.
 
-1. Get the files and make a folder for the settings and the database:
+1. Make a folder and get the two files you need:
 
-       git clone https://github.com/TehPeGaSuS/linklet.git
+       mkdir -p linklet/data
        cd linklet
-       mkdir data
-       cp deploy/config.toml data/config.toml
+       curl -fLO https://raw.githubusercontent.com/TehPeGaSuS/linklet/main/compose.yaml
+       curl -fL -o data/config.toml https://raw.githubusercontent.com/TehPeGaSuS/linklet/main/deploy/config.toml
 
 2. In `data/config.toml`, set `base_url` to your address, like
    `"https://example.com"`.
@@ -35,9 +35,9 @@ except through your web server.
    `user` in `compose.yaml`. With rootless Docker, use `"0:0"`, which is your own
    user there. Set your time zone too, it decides when a day starts in the
    click numbers.
-4. Build and start it, then create your admin:
+4. Start it, then create your admin:
 
-       docker compose up -d --build
+       docker compose up -d
        docker compose exec linklet /linklet admin <username>
 
 5. Point your web server at it. For Apache, start with
@@ -50,9 +50,14 @@ running, but copying the file is not:
 
     sqlite3 data/linklet.db ".backup linklet-backup.db"
 
-**Update:** make a backup, run `git pull`, then
-`docker compose up -d --build` again. The database is upgraded by itself, and an
-older version can't open it afterwards.
+**Update:** make a backup, then run this. The database is upgraded by itself, and
+an older version can't open it afterwards.
+
+    docker compose pull
+    docker compose up -d
+
+The image is for amd64 and arm64. To build it yourself instead, run
+`docker build -t ghcr.io/tehpegasus/linklet .` in a copy of this repository.
 
 ## Admin panel
 

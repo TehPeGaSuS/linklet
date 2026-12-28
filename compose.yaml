@@ -1,7 +1,6 @@
 services:
   linklet:
-    build: .
-    image: linklet
+    image: ghcr.io/tehpegasus/linklet:latest
     container_name: linklet
     restart: unless-stopped
     # Must be able to write to the data folder. Usually the numbers that "id -u"
