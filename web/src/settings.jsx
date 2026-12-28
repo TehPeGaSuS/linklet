@@ -1,10 +1,10 @@
 import { useEffect, useState } from "preact/hooks";
 
-function Amount({ name, label, value, max, problem }) {
+function Amount({ name, label, value, min = 1, max, problem }) {
   return (
     <div>
       <label for={name}>{label}</label>
-      <input id={name} class="box" name={name} type="number" inputMode="numeric" min="1" max={max} step="1" defaultValue={value} aria-describedby={`${name}-error`} />
+      <input id={name} class="box" name={name} type="number" inputMode="numeric" min={min} max={max} step="1" defaultValue={value} aria-describedby={`${name}-error`} />
       <p id={`${name}-error`} class="error" role="alert">{problem(name)}</p>
     </div>
   );
@@ -40,7 +40,10 @@ export default function Settings({ call, say, onChange }) {
   const submit = async (e) => {
     e.preventDefault();
     const form = e.currentTarget;
-    const amount = (name) => Number.parseInt(form[name].value, 10) || 0;
+    const amount = (name) => {
+      const n = Number.parseInt(form[name].value, 10);
+      return Number.isNaN(n) ? -1 : n; // empty is a mistake, not 0
+    };
     setBusy(true);
     setFailed(null);
     try {
@@ -51,6 +54,7 @@ export default function Settings({ call, say, onChange }) {
         reports_per_hour: amount("reports_per_hour"),
         reports_per_day: amount("reports_per_day"),
         warn_after: amount("warn_after"),
+        expire_days: amount("expire_days"),
         reserved: form.reserved.value.split(/[\s,]+/),
       });
       form.reserved.value = out.reserved.join("\n");
@@ -93,6 +97,13 @@ export default function Settings({ call, say, onChange }) {
         <p>Visitors see it when a link was reported by this many different people.</p>
         <div class="pairs">
           <Amount name="warn_after" label="Reports" value={saved.warn_after} max="100" problem={problem} />
+        </div>
+      </section>
+      <section class="panel wide">
+        <h2 class="stretchy">Expiry</h2>
+        <p>Links that nobody clicks for this many days stop working. For 90 more days their makers, and you, can bring them back. Then they are deleted. Use 0 to keep all links. To keep a single link, edit it and tick Never expires.</p>
+        <div class="pairs">
+          <Amount name="expire_days" label="Days without clicks" value={saved.expire_days} min="0" max="3650" problem={problem} />
         </div>
       </section>
       <section class="panel wide">

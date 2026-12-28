@@ -26,6 +26,9 @@ type managed struct {
 	CreatedAt     int64  `json:"created_at"`
 	EditableUntil int64  `json:"editable_until"`
 	Disabled      bool   `json:"disabled"`
+	ExpiresAt     int64  `json:"expires_at"` // 0 if it won't
+	DeletesAt     int64  `json:"deletes_at"` // set once it has expired
+	ExpireDays    int    `json:"expire_days"`
 }
 
 // own reads a request with a manage token and finds its link.
@@ -54,8 +57,9 @@ func badManageLink(w http.ResponseWriter) {
 }
 
 func (s *Server) showOwn(w http.ResponseWriter, r *http.Request, _ []byte, l store.Link, _ string) {
+	expires, deletes := s.expiry(l)
 	reply(w, http.StatusOK, managed{l.Slug, s.base(r) + "/" + l.Slug, l.URL, l.CreatedAt,
-		l.CreatedAt + int64(editTime.Seconds()), l.Disabled})
+		l.CreatedAt + int64(editTime.Seconds()), l.Disabled, expires, deletes, s.settings.Load().ExpireDays})
 }
 
 func (s *Server) changeOwn(w http.ResponseWriter, r *http.Request, hash []byte, _ store.Link, raw string) {

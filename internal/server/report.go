@@ -61,6 +61,8 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) {
 			bad("link", "There is no such link. Check it for typos.")
 		case errors.Is(err, store.ErrDisabled), errors.Is(err, store.ErrDeleted):
 			bad("link", "That link is already turned off.")
+		case errors.Is(err, store.ErrExpired):
+			bad("link", "That link has expired and doesn't lead anywhere.")
 		case err != nil:
 			s.broken(w, "report link", err)
 		default:

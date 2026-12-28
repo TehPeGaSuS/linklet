@@ -18,6 +18,7 @@ var (
 	ErrExists   = errors.New("slug already exists")
 	ErrDisabled = errors.New("link is disabled")
 	ErrDeleted  = errors.New("link was deleted")
+	ErrExpired  = errors.New("link has expired")
 )
 
 // Each entry moves the database one version up. Only ever add to the end.
@@ -98,6 +99,13 @@ var migrations = []string{
 		count   INTEGER NOT NULL,
 		PRIMARY KEY (link_id, kind, day, name)
 	) WITHOUT ROWID;`,
+	// active_at is the last click by a person. Nobody knows it for links that
+	// exist already, so their time starts now.
+	`ALTER TABLE links ADD COLUMN active_at INTEGER NOT NULL DEFAULT 0;
+	ALTER TABLE links ADD COLUMN expired_at INTEGER;
+	ALTER TABLE links ADD COLUMN permanent INTEGER NOT NULL DEFAULT 0;
+	UPDATE links SET active_at = unixepoch();
+	CREATE INDEX links_expired ON links(expired_at) WHERE expired_at IS NOT NULL;`,
 }
 
 const (
@@ -151,7 +159,7 @@ func (s *Store) Close() error { return s.db.Close() }
 // Create saves a link. owner is 0 for links made without an account, those
 // have the hash of the secret in their manage link instead.
 func (s *Store) Create(ctx context.Context, slug, url string, owner int64, manage []byte) error {
-	_, err := s.db.ExecContext(ctx, "INSERT INTO links (slug, url, owner_id, manage_hash, created_at) VALUES (?, ?, NULLIF(?, 0), ?, ?)",
+	_, err := s.db.ExecContext(ctx, "INSERT INTO links (slug, url, owner_id, manage_hash, created_at, active_at) VALUES (?1, ?2, NULLIF(?3, 0), ?4, ?5, ?5)",
 		slug, url, owner, manage, time.Now().Unix())
 	var se *sqlite.Error
 	if errors.As(err, &se) && se.Code() == sqlite3.SQLITE_CONSTRAINT_UNIQUE {
@@ -165,16 +173,17 @@ type Target struct {
 	ID        int64
 	URL       string
 	CreatedAt int64
-	Warn      bool // it was reported often or goes to a blocked site
+	ExpiredAt int64 // 0 if it has not expired
+	Warn      bool  // it was reported often or goes to a blocked site
 }
 
-// Destination finds a slug. warnAfter is how many reports it takes to warn.
+// Destination finds a slug. With ErrExpired, only ExpiredAt is set. warnAfter is how many reports it takes to warn.
 func (s *Store) Destination(ctx context.Context, slug string, warnAfter int) (Target, error) {
 	var t Target
 	var disabled, deleted bool
-	err := s.db.QueryRowContext(ctx, `SELECT id, url, created_at, disabled_at IS NOT NULL, deleted_at IS NOT NULL,
+	err := s.db.QueryRowContext(ctx, `SELECT id, url, created_at, disabled_at IS NOT NULL, deleted_at IS NOT NULL, coalesce(expired_at, 0),
 			flag = 1 OR dismissed_at IS NULL AND (SELECT count(*) FROM reports WHERE link_id = links.id) >= ?
-		FROM links WHERE slug = ?`, warnAfter, slug).Scan(&t.ID, &t.URL, &t.CreatedAt, &disabled, &deleted, &t.Warn)
+		FROM links WHERE slug = ?`, warnAfter, slug).Scan(&t.ID, &t.URL, &t.CreatedAt, &disabled, &deleted, &t.ExpiredAt, &t.Warn)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return Target{}, ErrNotFound
@@ -184,6 +193,8 @@ func (s *Store) Destination(ctx context.Context, slug string, warnAfter int) (Ta
 		return Target{}, ErrDeleted
 	case disabled:
 		return Target{}, ErrDisabled
+	case t.ExpiredAt > 0:
+		return Target{ExpiredAt: t.ExpiredAt}, ErrExpired
 	}
 	return t, nil
 }

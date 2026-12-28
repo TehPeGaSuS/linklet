@@ -79,13 +79,22 @@ function NewLink({ call, onDone, onCancel }) {
   );
 }
 
-function Destination({ link, call, onDone }) {
+function Edit({ link, call, onDone }) {
   const [problem, setProblem] = useState("");
   const save = async (e) => {
     e.preventDefault();
+    const form = e.currentTarget;
+    const permanent = form.permanent.checked;
+    const changes = {};
     try {
-      const { url } = await call("/api/admin/links/destination", { id: link.id, url: e.currentTarget.url.value });
-      onDone(url);
+      if (form.url.value.trim() !== link.url) {
+        changes.url = (await call("/api/admin/links/destination", { id: link.id, url: form.url.value })).url;
+      }
+      if (permanent !== link.permanent) {
+        await call(`/api/admin/links/${permanent ? "permanent" : "temporary"}`, { ids: [link.id] });
+        Object.assign(changes, { permanent, deletes_at: 0 });
+      }
+      onDone(changes);
     } catch (err) {
       setProblem(err.error);
     }
@@ -93,6 +102,7 @@ function Destination({ link, call, onDone }) {
   return (
     <form class="edit" onSubmit={save} onKeyDown={(e) => e.key === "Escape" && onDone(null)} noValidate>
       <input class="box" name="url" defaultValue={link.url} aria-label={`New destination for ${link.slug}`} inputMode="url" autocomplete="off" autocapitalize="off" spellcheck={false} autofocus />
+      <label class="keep-link"><input type="checkbox" name="permanent" defaultChecked={link.permanent} /> Never expires</label>
       <button class="quiet-button" type="submit">Save</button>
       <button class="quiet-button" type="button" onClick={() => onDone(null)}>Cancel</button>
       <p class="error" role="alert">{problem}</p>
@@ -100,7 +110,7 @@ function Destination({ link, call, onDone }) {
   );
 }
 
-function Row({ link, selected, onSelect, call, act, onURL, say }) {
+function Row({ link, selected, onSelect, call, act, onEdit, say }) {
   const [editing, setEditing] = useState(false);
   const [stats, setStats] = useState(false);
   const copy = () => copyText(link.short_url).then(
@@ -108,20 +118,23 @@ function Row({ link, selected, onSelect, call, act, onURL, say }) {
     () => say("The browser refused to copy. Right-click the link to copy it."),
   );
   return (
-    <li class={link.disabled ? "row off" : "row"}>
+    <li class={link.disabled || link.deletes_at ? "row off" : "row"}>
       <input type="checkbox" checked={selected} onChange={onSelect} aria-label={`Select ${link.slug}`} />
       <div class="row-main">
         <p class="row-top">
           <a class="slug stretchy" href={link.short_url} target="_blank" rel="noreferrer">{link.slug}</a>
           {link.disabled && <span class="state">Disabled</span>}
+          {link.deletes_at > 0 && <span class="state">Expired</span>}
+          {link.deletes_at > 0 && <span>Will be deleted on {days.format(link.deletes_at * 1000)}</span>}
+          {link.permanent && <span>Never expires</span>}
           <span>{link.clicks === 1 ? "1 click" : `${amount.format(link.clicks)} clicks`}</span>
           <time dateTime={new Date(link.created_at * 1000).toISOString()} title={exact.format(link.created_at * 1000)}>
             {days.format(link.created_at * 1000)}
           </time>
         </p>
         {editing ? (
-          <Destination link={link} call={call} onDone={(url) => {
-            if (url) onURL(url);
+          <Edit link={link} call={call} onDone={(changes) => {
+            if (changes) onEdit(changes);
             setEditing(false);
           }} />
         ) : (
@@ -129,6 +142,7 @@ function Row({ link, selected, onSelect, call, act, onURL, say }) {
         )}
       </div>
       <div class="row-actions">
+        {link.deletes_at > 0 && <button class="quiet-button" type="button" onClick={() => act("revive", [link.id])} aria-label={`Bring back ${link.slug}`}>Bring back</button>}
         <button class="quiet-button" type="button" onClick={copy} aria-label={`Copy ${link.slug}`}>Copy</button>
         <button class="quiet-button" type="button" aria-expanded={stats} onClick={() => setStats(!stats)} aria-label={`Stats of ${link.slug}`}>Stats</button>
         <button class="quiet-button" type="button" onClick={() => setEditing(!editing)} aria-label={`Edit ${link.slug}`}>Edit</button>
@@ -161,7 +175,7 @@ function ConfirmDelete({ links, onYes, onNo }) {
   );
 }
 
-const done = { disable: "Disabled", enable: "Enabled", delete: "Deleted", dismiss: "Dismissed the reports of" };
+const done = { disable: "Disabled", enable: "Enabled", delete: "Deleted", revive: "Brought back", dismiss: "Dismissed the reports of" };
 
 function Links({ call, change, say }) {
   const [links, setLinks] = useState(null);
@@ -197,7 +211,7 @@ function Links({ call, change, say }) {
     const hit = new Set(ids);
     setLinks((old) => action === "delete"
       ? old.filter((l) => !hit.has(l.id))
-      : old.map((l) => (hit.has(l.id) ? { ...l, disabled: action === "disable" } : l)));
+      : old.map((l) => (hit.has(l.id) ? { ...l, ...(action === "revive" ? { deletes_at: 0 } : { disabled: action === "disable" }) } : l)));
     if (action === "delete") setPicked((old) => new Set([...old].filter((id) => !hit.has(id))));
   };
   const act = (action, ids) => (action === "delete" ? setDeleting(links.filter((l) => ids.includes(l.id))) : run(action, ids));
@@ -241,9 +255,10 @@ function Links({ call, change, say }) {
         <ul class="rows">
           {links?.map((link) => (
             <Row key={link.id} link={link} selected={picked.has(link.id)} onSelect={() => toggle(link.id)} call={call} act={act} say={say}
-              onURL={(url) => {
-                setLinks((old) => old.map((l) => (l.id === link.id ? { ...l, url } : l)));
-                say(`${link.slug} now goes to ${url}`);
+              onEdit={(changes) => {
+                setLinks((old) => old.map((l) => (l.id === link.id ? { ...l, ...changes } : l)));
+                if (changes.url) say(`${link.slug} now goes to ${changes.url}`);
+                else if ("permanent" in changes) say(changes.permanent ? `${link.slug} never expires now` : `${link.slug} can expire now`);
               }} />
           ))}
         </ul>

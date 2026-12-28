@@ -172,10 +172,13 @@ type linkItem struct {
 	CreatedAt int64  `json:"created_at"`
 	Disabled  bool   `json:"disabled"`
 	Clicks    int    `json:"clicks"`
+	Permanent bool   `json:"permanent"`
+	DeletesAt int64  `json:"deletes_at"` // set once it has expired
 }
 
 func (s *Server) item(r *http.Request, l store.Link) linkItem {
-	return linkItem{l.ID, l.Slug, s.base(r) + "/" + l.Slug, l.URL, l.CreatedAt, l.Disabled, l.Clicks}
+	_, deletes := s.expiry(l)
+	return linkItem{l.ID, l.Slug, s.base(r) + "/" + l.Slug, l.URL, l.CreatedAt, l.Disabled, l.Clicks, l.Permanent, deletes}
 }
 
 func (s *Server) listLinks(w http.ResponseWriter, r *http.Request, _ store.User) {
@@ -239,10 +242,13 @@ func (s *Server) setDestination(w http.ResponseWriter, r *http.Request, u store.
 func (s *Server) changeLinks(w http.ResponseWriter, r *http.Request, u store.User) {
 	action := r.PathValue("action")
 	do := map[string]func([]int64) error{
-		"disable": func(ids []int64) error { return s.store.Disable(r.Context(), ids) },
-		"enable":  func(ids []int64) error { return s.store.Enable(r.Context(), ids) },
-		"delete":  func(ids []int64) error { return s.store.Delete(r.Context(), ids) },
-		"dismiss": func(ids []int64) error { return s.store.Dismiss(r.Context(), ids) },
+		"disable":   func(ids []int64) error { return s.store.Disable(r.Context(), ids) },
+		"enable":    func(ids []int64) error { return s.store.Enable(r.Context(), ids) },
+		"delete":    func(ids []int64) error { return s.store.Delete(r.Context(), ids) },
+		"revive":    func(ids []int64) error { return s.store.Revive(r.Context(), ids) },
+		"permanent": func(ids []int64) error { return s.store.SetPermanent(r.Context(), ids, true) },
+		"temporary": func(ids []int64) error { return s.store.SetPermanent(r.Context(), ids, false) },
+		"dismiss":   func(ids []int64) error { return s.store.Dismiss(r.Context(), ids) },
 	}[action]
 	if do == nil {
 		fail(w, http.StatusNotFound, "", "There is no such action.")

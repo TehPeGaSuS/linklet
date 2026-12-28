@@ -207,3 +207,5 @@ noscript { display: block; max-width: 40rem; margin: 4rem auto; padding: 0 1rem;
 .mine li .confirm p { flex-basis: 100%; white-space: normal; }
 .mine li .confirm .error { color: var(--error); }
 html { scrollbar-gutter: stable; } /* pages with and without a scrollbar line up */
+.expired { display: grid; justify-items: start; gap: 0.75rem; margin: 0.75rem 0 1rem; }
+.expired p { margin: 0; font-weight: 600; }

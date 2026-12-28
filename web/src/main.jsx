@@ -10,7 +10,7 @@ import { useQR } from "./qrbutton.jsx";
 import Preview from "./preview.jsx";
 import Report from "./report.jsx";
 import { RobotCheck } from "./robot.jsx";
-import { copyText, widthFor } from "./util.js";
+import { copyText, widthFor, span } from "./util.js";
 
 const storedTheme = () => {
   try {
@@ -222,6 +222,7 @@ function Result({ link, onAgain }) {
 function Home() {
   const [link, setLink] = useState(null);
   const paused = document.documentElement.dataset.paused;
+  const expire = Number(document.documentElement.dataset.expire);
   return (
     <main>
       <h1>
@@ -232,7 +233,11 @@ function Home() {
         remember(made);
         setLink(made);
       }} />}
-      {!paused && <p class="note">No account needed. Add + to the end of any short link to see where it goes.</p>}
+      {!paused && (
+        <p class="note">
+          No account needed. {expire > 0 && `Links expire after ${span(expire)} without clicks. `}Add + to the end of any short link to see where it goes.
+        </p>
+      )}
       <MyLinks />
     </main>
   );
@@ -247,6 +252,16 @@ function Notice({ title, children }) {
       <p class="missing">{children}</p>
       <a class="main-button" href="/">Make a short link</a>
     </main>
+  );
+}
+
+function Expired() {
+  const { expire, until } = document.documentElement.dataset;
+  const day = new Intl.DateTimeFormat(undefined, { dateStyle: "long" }).format(until * 1000);
+  return (
+    <Notice title="Expired.">
+      Nobody used this link for {expire > 0 ? span(Number(expire)) : "a long time"}, so it stopped working. If you made it, open its manage link before {day} to bring it back.
+    </Notice>
   );
 }
 
@@ -292,6 +307,8 @@ function Page() {
       return <Notice title="Turned off.">This link was turned off, so it doesn't lead anywhere right now.</Notice>;
     case "deleted":
       return <Notice title="Deleted.">This link was deleted and won't come back.</Notice>;
+    case "expired":
+      return <Expired />;
     case "report":
       return <Report />;
     case "manage":

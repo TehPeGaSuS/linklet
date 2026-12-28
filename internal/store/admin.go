@@ -20,7 +20,10 @@ type Link struct {
 	URL       string
 	CreatedAt int64
 	Disabled  bool
-	Clicks    int // only filled in by Links
+	Clicks    int   // only filled in by Links
+	ActiveAt  int64 // the last click by a person, or when its time started
+	ExpiredAt int64 // 0 if it has not expired
+	Permanent bool  // never expires
 }
 
 // SetAdmin creates an admin, or gives an existing user the admin role and a
@@ -97,7 +100,8 @@ var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 // before continues after the link with that ID, 0 starts at the top.
 func (s *Store) Links(ctx context.Context, search string, before int64, limit int) ([]Link, error) {
 	q := `SELECT id, slug, url, created_at, disabled_at IS NOT NULL,
-		(SELECT coalesce(sum(count), 0) FROM clicks WHERE link_id = links.id AND kind = 'clicks') FROM links WHERE deleted_at IS NULL`
+		(SELECT coalesce(sum(count), 0) FROM clicks WHERE link_id = links.id AND kind = 'clicks'),
+		active_at, coalesce(expired_at, 0), permanent FROM links WHERE deleted_at IS NULL`
 	var args []any
 	if before > 0 {
 		q += " AND id < ?"
@@ -116,7 +120,7 @@ func (s *Store) Links(ctx context.Context, search string, before int64, limit in
 	list := []Link{}
 	for rows.Next() {
 		var l Link
-		if err := rows.Scan(&l.ID, &l.Slug, &l.URL, &l.CreatedAt, &l.Disabled, &l.Clicks); err != nil {
+		if err := rows.Scan(&l.ID, &l.Slug, &l.URL, &l.CreatedAt, &l.Disabled, &l.Clicks, &l.ActiveAt, &l.ExpiredAt, &l.Permanent); err != nil {
 			return nil, err
 		}
 		list = append(list, l)
@@ -141,8 +145,20 @@ func (s *Store) Enable(ctx context.Context, ids []int64) error {
 
 // Delete forgets everything about the links except that the slugs are taken.
 func (s *Store) Delete(ctx context.Context, ids []int64) error {
-	return s.each(ctx, ids, "UPDATE links SET url = '', flag = 0, manage_hash = NULL, owner_id = NULL, disabled_at = NULL, deleted_at = unixepoch() WHERE id = ? AND deleted_at IS NULL", dropReports,
-		"DELETE FROM clicks WHERE link_id = ?")
+	queries := make([]string, len(deleteLink))
+	for i, q := range deleteLink {
+		queries[i] = q + " = ?"
+	}
+	return s.each(ctx, ids, queries...)
+}
+
+// deleteLink deletes the links whose IDs are compared at the end of each
+// query. The links come last, because expired links are found by expired_at.
+var deleteLink = []string{
+	"DELETE FROM reports WHERE link_id",
+	"DELETE FROM clicks WHERE link_id",
+	`UPDATE links SET url = '', flag = 0, manage_hash = NULL, owner_id = NULL, disabled_at = NULL, expired_at = NULL,
+		deleted_at = coalesce(deleted_at, unixepoch()) WHERE id`,
 }
 
 // each runs the queries for every ID, or for none if one fails.

@@ -24,19 +24,22 @@ type settings struct {
 	ReportsPerHour int      `json:"reports_per_hour"`
 	ReportsPerDay  int      `json:"reports_per_day"`
 	WarnAfter      int      `json:"warn_after"`
-	Reserved       []string `json:"reserved"` // lower case, sorted
+	ExpireDays     int      `json:"expire_days"` // days without a click, 0 for never
+	Reserved       []string `json:"reserved"`    // lower case, sorted
 }
 
 const (
 	maxLimit        = 10_000
 	maxWarnAfter    = 100
+	minExpireDays   = 30
+	maxExpireDays   = 3650
 	maxPauseMessage = 500
 	maxReserved     = 500
 )
 
 func defaultSettings() settings {
 	return settings{LinksPerHour: linksPerHour, LinksPerDay: linksPerDay,
-		ReportsPerHour: reportsPerHour, ReportsPerDay: reportsPerDay, WarnAfter: 3, Reserved: []string{}}
+		ReportsPerHour: reportsPerHour, ReportsPerDay: reportsPerDay, WarnAfter: 3, ExpireDays: 365, Reserved: []string{}}
 }
 
 func (s *Server) loadSettings(ctx context.Context) error {
@@ -85,6 +88,9 @@ func (set *settings) clean() error {
 	}
 	if set.WarnAfter < 1 || set.WarnAfter > maxWarnAfter {
 		return bad("warn_after", fmt.Sprintf("Use a number from 1 to %d.", maxWarnAfter))
+	}
+	if d := set.ExpireDays; d != 0 && (d < minExpireDays || d > maxExpireDays) {
+		return bad("expire_days", fmt.Sprintf("Use a number from %d to %d, or 0 to keep all links.", minExpireDays, maxExpireDays))
 	}
 	reserved := []string{}
 	for _, r := range set.Reserved {
@@ -148,6 +154,7 @@ func (s *Server) saveSettings(w http.ResponseWriter, r *http.Request, u store.Us
 		return
 	}
 	s.apply(set)
+	s.expire(r.Context())
 	log.Printf("admin %s changed the settings", u.Username)
 	reply(w, http.StatusOK, set)
 }

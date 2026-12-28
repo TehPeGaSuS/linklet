@@ -2,7 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 import { forget, updateMine } from "./mylinks.jsx";
 import { useQR } from "./qrbutton.jsx";
 import Stats from "./stats.jsx";
-import { api, copyText } from "./util.js";
+import { api, copyText, span } from "./util.js";
 
 const time = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: "long" });
@@ -40,6 +40,15 @@ function Own({ link, token, onChange, onDeleted }) {
       setProblem(err.error);
     }
   };
+  const revive = async () => {
+    setProblem("");
+    try {
+      onChange(await api("/api/manage/revive", { token }));
+      setNote("The link works again");
+    } catch (err) {
+      setProblem(err.error);
+    }
+  };
   const remove = async () => {
     setProblem("");
     try {
@@ -56,7 +65,16 @@ function Own({ link, token, onChange, onDeleted }) {
     <div class="panel fields own">
       <div>
         <a class="own-link stretchy" href={link.short_url}>{link.short_url.replace(/^https?:\/\//, "")}</a>
-        <p class="soft">Made on {date.format(link.created_at * 1000)}</p>
+        <p class="soft">
+          Made on {date.format(link.created_at * 1000)}.
+          {link.expires_at > 0 && !link.disabled && ` Expires on ${date.format(link.expires_at * 1000)} if nobody clicks it before then.`}
+        </p>
+        {link.deletes_at > 0 && !link.disabled && (
+          <div class="expired">
+            <p>This link expired{link.expire_days > 0 && `, because nobody clicked it for ${span(link.expire_days)}`}. It will be deleted on {date.format(link.deletes_at * 1000)}.</p>
+            <button class="main-button" type="button" onClick={revive}>Bring it back</button>
+          </div>
+        )}
         {link.disabled && <p class="error">This link was turned off by the people who run this site.</p>}
         <div class="own-actions">
           <button class="quiet-button" type="button" onClick={copy}>Copy link</button>

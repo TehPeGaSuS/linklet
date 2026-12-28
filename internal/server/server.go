@@ -35,6 +35,7 @@ const (
 )
 
 type Server struct {
+	handler http.Handler
 	store   *store.Store
 	dist    fs.FS
 	index   []byte
@@ -53,8 +54,10 @@ type Server struct {
 	hashing   chan struct{} // limits how many passwords are checked at once
 }
 
-// New returns the handler for the whole site. dist is the built front end.
-func New(st *store.Store, lists *blocklist.Manager, counter *clicks.Counter, dist fs.FS, baseURL string, trustedProxies []string) (http.Handler, error) {
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) { s.handler.ServeHTTP(w, r) }
+
+// New returns the whole site. dist is the built front end.
+func New(st *store.Store, lists *blocklist.Manager, counter *clicks.Counter, dist fs.FS, baseURL string, trustedProxies []string) (*Server, error) {
 	s := &Server{store: st, lists: lists, clicks: counter, dist: dist, baseURL: strings.TrimRight(baseURL, "/"),
 		logins: newThrottle(), captcha: newCaptcha(), creations: newLimiter(linksPerHour, linksPerDay),
 		reports: newLimiter(reportsPerHour, reportsPerDay), hashing: make(chan struct{}, 2)}
@@ -85,11 +88,12 @@ func New(st *store.Store, lists *blocklist.Manager, counter *clicks.Counter, dis
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-		if text := s.settings.Load().pausedText(); text != "" {
+		set := s.settings.Load()
+		if text := set.pausedText(); text != "" {
 			s.page(w, http.StatusOK, "home", "paused", text)
 			return
 		}
-		s.page(w, http.StatusOK, "home")
+		s.page(w, http.StatusOK, "home", "expire", strconv.Itoa(set.ExpireDays))
 	})
 	s.adminRoutes(mux)
 	mux.HandleFunc("GET /{slug}", s.follow)
@@ -104,6 +108,7 @@ func New(st *store.Store, lists *blocklist.Manager, counter *clicks.Counter, dis
 	})
 	mux.HandleFunc("POST /api/manage", s.own(s.showOwn))
 	mux.HandleFunc("POST /api/manage/destination", s.own(s.changeOwn))
+	mux.HandleFunc("POST /api/manage/revive", s.own(s.reviveOwn))
 	mux.HandleFunc("POST /api/manage/stats", s.ownStats)
 	mux.HandleFunc("POST /api/manage/delete", s.own(s.deleteOwn))
 	files := http.FileServerFS(dist)
@@ -116,7 +121,8 @@ func New(st *store.Store, lists *blocklist.Manager, counter *clicks.Counter, dis
 		files.ServeHTTP(w, r)
 	})
 	mux.Handle("GET /favicon.svg", files)
-	return headers(cross.Handler(mux)), nil
+	s.handler = headers(cross.Handler(mux))
+	return s, nil
 }
 
 func headers(next http.Handler) http.Handler {
@@ -158,6 +164,10 @@ func (s *Server) follow(w http.ResponseWriter, r *http.Request) {
 		return
 	case errors.Is(err, store.ErrDeleted):
 		s.page(w, http.StatusGone, "deleted")
+		return
+	case errors.Is(err, store.ErrExpired):
+		s.page(w, http.StatusGone, "expired", "expire", strconv.Itoa(s.settings.Load().ExpireDays),
+			"until", strconv.FormatInt(to.ExpiredAt+int64(store.Grace.Seconds()), 10))
 		return
 	case err != nil:
 		log.Printf("look up link: %v", err)

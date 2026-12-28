@@ -52,6 +52,11 @@ func (s *Store) AddClicks(ctx context.Context, counts map[Click]int) error {
 			ON CONFLICT DO UPDATE SET count = count + excluded.count`, c.Kind, c.Day, c.Name, n, c.Link); err != nil {
 			return err
 		}
+		if c.Kind == Clicks {
+			if _, err := tx.ExecContext(ctx, "UPDATE links SET active_at = unixepoch(), expired_at = NULL WHERE id = ? AND deleted_at IS NULL", c.Link); err != nil {
+				return err
+			}
+		}
 	}
 	return tx.Commit()
 }

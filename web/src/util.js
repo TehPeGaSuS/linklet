@@ -31,3 +31,6 @@ export async function api(path, body) {
   if (!res.ok) throw { ...out, status: res.status };
   return out;
 }
+
+// "a year", or for example "90 days"
+export const span = (days) => (days === 365 ? "a year" : `${days} days`);

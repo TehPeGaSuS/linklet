@@ -90,7 +90,7 @@ func run(cfg config) error {
 	if err != nil {
 		return err
 	}
-	handler, err := server.New(st, lists, counter, dist, cfg.BaseURL, cfg.Proxies)
+	site, err := server.New(st, lists, counter, dist, cfg.BaseURL, cfg.Proxies)
 	if err != nil {
 		return err
 	}
@@ -98,11 +98,12 @@ func run(cfg config) error {
 	if err != nil {
 		return err
 	}
-	srv := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 20 * time.Second,
+	srv := &http.Server{Handler: site, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 20 * time.Second,
 		WriteTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
 	var jobs sync.WaitGroup
 	jobs.Go(func() { lists.Run(ctx) })
 	jobs.Go(func() { counter.Run(ctx) })
+	jobs.Go(func() { site.ExpireLinks(ctx) })
 	defer func() { // before the database closes
 		stop()
 		jobs.Wait()

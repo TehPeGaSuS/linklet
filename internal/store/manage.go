@@ -9,8 +9,9 @@ import (
 // Managed finds the link that belongs to a manage link.
 func (s *Store) Managed(ctx context.Context, manage []byte) (Link, error) {
 	var l Link
-	err := s.db.QueryRowContext(ctx, "SELECT id, slug, url, created_at, disabled_at IS NOT NULL FROM links WHERE manage_hash = ? AND deleted_at IS NULL", manage).
-		Scan(&l.ID, &l.Slug, &l.URL, &l.CreatedAt, &l.Disabled)
+	err := s.db.QueryRowContext(ctx, `SELECT id, slug, url, created_at, disabled_at IS NOT NULL,
+		active_at, coalesce(expired_at, 0), permanent FROM links WHERE manage_hash = ? AND deleted_at IS NULL`, manage).
+		Scan(&l.ID, &l.Slug, &l.URL, &l.CreatedAt, &l.Disabled, &l.ActiveAt, &l.ExpiredAt, &l.Permanent)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrNotFound
 	}
